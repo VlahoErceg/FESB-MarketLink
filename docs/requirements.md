@@ -1,6 +1,6 @@
 # MarketLink – Core Requirements and Business Rules
 
-This document records the mandatory project requirements and the business rules agreed for MarketLink. Open questions are explicitly marked as undecided and must not be assumed during implementation.
+This document records the project requirements and agreed business rules for MarketLink. It defines a simplified educational workflow and does not claim to cover every production or legal requirement.
 
 ## System Purpose
 
@@ -18,6 +18,7 @@ MarketLink is a multi-vendor marketplace. Buyers browse and order products, sell
 
 - Sellers can manage only their own listings; administrators can manage all listings.
 - A listing requires a title, description, category, location, and an image. A `FIXED_PRICE` product also requires a price; an `AUCTION` product uses its auction's starting price and bids.
+- Each product belongs to exactly one category.
 - A fixed sale price must be greater than or equal to zero.
 - A product can be sold either at a fixed price (`FIXED_PRICE`) or by auction (`AUCTION`). Existing fixed-price purchasing behavior remains unchanged.
 - Each auction sells one unit of a product. The seller sets a starting price, minimum bid increment, and start and end times.
@@ -45,11 +46,13 @@ MarketLink is a multi-vendor marketplace. Buyers browse and order products, sell
 - If every valid bidder fails to pay or lets their offer expire, the auction ends without a sale.
 - An auction that ends without bids is marked `ENDED` with no winner or order. The seller may create a new auction for the product.
 - Whenever a new valid bid raises the current price, all earlier bidders whose highest bid is now lower receive a stored in-app notification. The current bidder is not notified; email and push notifications are not included.
+- Auction results and outbid notifications are visible to the relevant users in their account.
 
 ## Cart, Orders, and Inventory
 
 - Buyers can place orders and view only their own orders.
 - Sellers can see only their portion of an order, not the portions belonging to other sellers.
+- A checkout containing products from multiple sellers creates one order and one payment flow, which may contain multiple payment attempts. The order is divided into seller-specific portions for fulfillment; each seller can view and update only their own portion.
 - At checkout, the system atomically reserves the requested inventory while payment is pending. Two buyers must not be able to purchase the last unit of the same product.
 - A reservation expires after 15 minutes if payment has no final result.
 - A payment rejection, cancellation, or reservation expiry releases reserved inventory no more than once.
@@ -60,10 +63,12 @@ MarketLink is a multi-vendor marketplace. Buyers browse and order products, sell
 ## Payments, Statuses, and Notifications
 
 - Payment is simulated and must support success, rejection, and timeout outcomes.
+- In the project demo, the payment simulator can be set to return success or rejection; if no result is returned within 15 minutes, the payment times out. The buyer sees that payment is pending while waiting.
 - No real money or payment card data is processed.
 - Order status and payment status are tracked separately.
 - Order statuses are `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, and `CANCELLED`.
 - The normal order flow is `PENDING_PAYMENT → CONFIRMED → PROCESSING → SHIPPED → DELIVERED`. `CANCELLED` is a terminal order status.
+- Delivery uses only the `SHIPPED` and `DELIVERED` statuses; courier integration and additional delivery statuses are out of scope.
 - Payment statuses are `PENDING`, `SUCCEEDED`, `REJECTED`, `TIMED_OUT`, and `REFUNDED`.
 - A successful payment moves the order to `CONFIRMED`. A rejected payment cancels the order.
 - A buyer may cancel a confirmed order within 24 hours of successful payment, provided the seller has not started processing it. Once processing has started, buyer-initiated cancellation is not available in the basic workflow.
@@ -72,30 +77,18 @@ MarketLink is a multi-vendor marketplace. Buyers browse and order products, sell
 - When an order contains products from multiple sellers, each seller's portion has its own fulfillment status.
 - A payment timeout releases the inventory reservation. If a late success arrives, the system checks inventory again: if it can reserve the inventory, the order is confirmed; otherwise, the order is cancelled and a simulated refund is issued.
 - Repeated payment events must not repeat inventory changes or refunds.
-- A buyer may request a return for any reason within 7 days of delivery to the buyer.
-- The buyer must return the product to the seller. A simulated refund is issued after the seller receives the returned product.
-- The system stores notifications.
+- A buyer may request a return for any reason within 14 days of delivery to the buyer. This is a MarketLink project rule applied consistently to all sellers, not a statement that EU consumer withdrawal law applies to private-person sales.
+- The buyer sends the returned product to the seller. After the seller confirms receipt, the system issues a simulated refund and restores the item to inventory.
+- Notifications are in-app and visible in the recipient's account. The project supports outbid notifications only; email and push notifications are not included.
 
 ## Reviews, Recommendations, and Sales Overview
 
-- A buyer may review an item only after purchasing and receiving it.
-- Recommendations must be simple and explainable.
-- The system must provide a sales overview appropriate to the user's role.
+- A buyer may review an item only after purchasing and receiving it. A review contains a rating from 1 to 5 and an optional text comment.
+- Recommendations show active products from the same category as the product being viewed; no personal profiling is used.
+- Sellers see the number and total value of successful sales for their own products. Administrators see the same metrics across the marketplace. Buyers use their order history instead of a sales overview.
 
 ## Shared Technical Requirements
 
 - The system includes a mobile-friendly web interface, a server application, and a database.
 - Users have different access permissions based on their roles, and the server validates data.
-- Main lists support search, filtering, sorting, and pagination.
-
-## Open Questions
-
-The following details are not defined in this document and must be agreed before implementation:
-
-- How simulated payment outcomes are triggered and what the buyer sees during a timeout.
-- How an order is split into seller portions when the cart contains products from multiple sellers.
-- Additional delivery statuses beyond basic shipped and delivered states. The specification does not require integration with a courier service.
-- The return shipping process and whether returned inventory is restored for resale.
-- Other notification types and where users view them; outbid notifications are stored in-app.
-- Review format, such as rating range and allowed text.
-- Recommendation criteria, sales overview metrics, and search, filter, and sort fields and behavior.
+- Main catalog lists support title search, filtering by category, sale type, and location, and price-range filtering for fixed-price products. Results can be sorted by title or price (fixed price or current auction price) and are paginated.
