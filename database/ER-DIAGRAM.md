@@ -166,6 +166,7 @@ erDiagram
         int product_id FK
         int order_item_id FK, UK
         int rating
+        string comment
         datetime created_at
     }
 
@@ -260,10 +261,10 @@ erDiagram
 | `order_items` | Purchased product and quantity snapshots, including unit price and subtotal at checkout. |
 | `payments` | Simulated payment attempts and outcomes. An idempotency key supports safe processing of repeated payment events. |
 | `stock_reservations` | Inventory reserved for order items while payment is pending, including expiry and release state. |
-| `shipments` | Delivery status for an order item. Tracking through a real courier is outside this model. |
-| `returns` | Return request and lifecycle for an order item, including when the seller receives it and when the simulated refund is issued. |
-| `reviews` | Buyer review tied to a delivered order item; one review per order item. |
-| `notifications` | Persisted in-app notifications received by users, including auction outbid alerts. |
+| `shipments` | Delivery status for an order item. Only `SHIPPED` and `DELIVERED` are used; tracking through a real courier is outside this model. |
+| `returns` | Return request for an order item. A buyer may request one within 14 days of delivery; after the seller confirms receipt, the simulated refund is issued and inventory is restored. |
+| `reviews` | Buyer review tied to a delivered order item; one review per order item, with a rating and optional comment. |
+| `notifications` | Persisted in-app outbid notifications, the only notification type supported by this project. |
 | `audit_logs`, `support_tickets`, `reports` | Supporting administrative and support relations included in the companion database proposal; these are not required for the core marketplace ER model. |
 
 ## Relationship and Integrity Rules
@@ -274,6 +275,7 @@ erDiagram
 - A product uses either `FIXED_PRICE` or `AUCTION` sale type. Fixed-price purchases continue to use the existing cart and checkout flow unchanged; auction purchases use the same order and payment system after a bidder is selected.
 - For `FIXED_PRICE`, `products.price` remains the sale price. For `AUCTION`, `auctions.starting_price`, `current_price`, and `minimum_increment` govern bids; fixed-price behavior is otherwise unchanged.
 - Each auction is for one unit of the product. A product can have multiple auctions over time, but at most one may be `SCHEDULED` or `ACTIVE` at a time, and no new sale/auction may begin while a winner has an unexpired purchase offer. Auction status is `SCHEDULED`, `ACTIVE`, `ENDED`, or `CANCELLED`.
+- Sellers may cancel a `SCHEDULED` auction, but not one with any other status.
 - A user cannot bid on their own product. A bid is accepted only while its auction is `ACTIVE`, within the start/end time, and only if its amount is at least the current highest bid plus the auction's minimum increment (or at least the starting price when there are no bids).
 - Concurrent bids must be serialized or otherwise handled atomically so every accepted bid satisfies the minimum-increment rule and the current price cannot move backwards.
 - Whenever a new valid bid raises the current price, create an in-app notification in `notifications` for every earlier bidder whose highest bid in that auction is now below the new highest bid. Do not notify the user who placed the new bid. Notifications are stored for viewing in the application; email and push delivery are not included.
@@ -284,10 +286,13 @@ erDiagram
 - An auction that ends without bids is marked `ENDED` with no winner or order; the seller may create a new auction for the product.
 - Each buyer has at most one cart. A cart contains cart items, and the same product should appear at most once per cart.
 - An order belongs to one buyer and is split into one or more seller orders. Each seller order belongs to one seller and contains one or more order items.
+- A checkout containing products from multiple sellers creates one order and one payment flow, which may contain multiple payment attempts. Each seller can view and update only their own fulfillment portion.
 - Order items preserve the purchased product, quantity, and confirmed unit price so later product edits do not change historical orders.
 - Inventory reservation and payment result processing must be atomic and idempotent. A repeated request or payment event must not duplicate an order, refund, or inventory adjustment.
-- A review is allowed only for a delivered order item and at most one review is allowed per order item.
-- A return request is tied to an order item, may be submitted within seven days after delivery, and is refunded after the seller receives the returned product.
+- Delivery uses only the `SHIPPED` and `DELIVERED` statuses; courier integration and additional delivery statuses are out of scope.
+- A review is allowed only for a delivered order item and at most one review is allowed per order item. It contains a rating from 1 to 5 and an optional text comment.
+- A buyer may request a return for any reason within 14 days of delivery. This is a MarketLink project rule applied consistently to all sellers, not a statement that EU consumer withdrawal law applies to private-person sales. After the seller confirms receipt, the system issues a simulated refund and restores the item to inventory.
+- Notifications are in-app and visible in the recipient's account. Outbid alerts are the only notification type supported; email and push notifications are not included.
 - Price/quantity checks, allowed status transitions, role permissions, the 24-hour cancellation window, reservation expiry, and one-time stock/refund effects require application validation and transactional handling in addition to relational constraints.
 
 ## Scope Notes
@@ -295,6 +300,4 @@ erDiagram
 - This file is the ER diagram and logical relationship model for issue #8. It intentionally does not repeat the full column types, constraint definitions, or referential actions documented for issue #9.
 - `product_categories` from the companion proposal is replaced here by `products.category_id`, matching the agreed one-category-per-product model and the existing API's single `categoryId`.
 - Auction-specific tables extend the model alongside fixed-price sales; they do not replace the existing fixed-price cart/order/payment workflow.
-- The auction lifecycle and outcomes for seller-initiated cancellation of an already scheduled or active auction must be agreed before implementation.
 - Recommendations and sales dashboards are derived from catalog and order data; separate persistence tables are not required by the current requirements.
-- The return shipping cost and whether returned stock becomes available for sale remain undecided.
