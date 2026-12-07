@@ -1,4 +1,4 @@
-export type Auction = { id: number; title: string; category: string; city: string; seller: string; bid: number; bids: number; end_time: string; condition: string; image: string; tone: string }
+import type { Auction } from '../types'
 
 export const auctionLots: Auction[] = [
   { id: 101, title: 'Analogni fotoaparat Canon AE-1', category: 'Elektronika', city: 'Split', seller: 'Mia Kovač', bid: 85, bids: 12, end_time: '2026-11-13T22:00:00Z', condition: 'Vrlo dobro', image: '📷', tone: 'blue' },
@@ -8,16 +8,3 @@ export const auctionLots: Auction[] = [
   { id: 105, title: 'Ručna keramička vaza', category: 'Dom i namještaj', city: 'Pula', seller: 'Ema Radić', bid: 18, bids: 4, end_time: '2026-11-14T02:50:00Z', condition: 'Kao novo', image: '🏺', tone: 'rose' },
   { id: 106, title: 'Teniski reket Wilson Pro Staff', category: 'Sport', city: 'Zadar', seller: 'Noah Delić', bid: 54, bids: 9, end_time: '2026-11-14T21:50:00Z', condition: 'Vrlo dobro', image: '🎾', tone: 'mint' },
 ]
-
-export function auctionTimeRemaining(endTime: string, now: number) {
-  const milliseconds = new Date(endTime).getTime() - now
-  if (!Number.isFinite(milliseconds) || milliseconds <= 0) return 'Završena'
-  const seconds = Math.floor(milliseconds / 1000)
-  const days = Math.floor(seconds / 86400)
-  const hours = Math.floor((seconds % 86400) / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const remainingSeconds = seconds % 60
-  if (days > 0) return `${days} d ${hours} h`
-  if (hours > 0) return `${hours} h ${minutes} min`
-  return `${minutes} min ${remainingSeconds} s`
-}

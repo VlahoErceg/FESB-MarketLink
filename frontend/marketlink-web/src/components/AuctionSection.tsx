@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { auctionLots, auctionTimeRemaining } from './auctionData'
-import './Auction.css'
+import { auctionLots } from '../data/auctions'
+import type { AuctionUpdates } from '../types'
+import { auctionTimeRemaining } from '../utils/auctions'
 
-export function AuctionSection({ updates, onBid, onSelect, now }: { updates: Record<number, { bid: number; bids: number }>; onBid: (id: number) => void; onSelect: (id: number) => void; now: number }) {
+export function AuctionSection({ updates, onBid, onSelect, now }: { updates: AuctionUpdates; onBid: (id: number) => void; onSelect: (id: number) => void; now: number }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('Sve kategorije')
   const [city, setCity] = useState('Svi gradovi')
