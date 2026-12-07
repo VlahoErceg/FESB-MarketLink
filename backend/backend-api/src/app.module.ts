@@ -10,7 +10,6 @@ import { AdminModule } from './admin/admin.module';
 import { auctionModule } from './auction/auction.module';
 import { CartModule } from './cart/cart.module';
 import { OrderModule } from './order/order.module';
-import { SellerModule } from './seller/seller.module';
 import { ReviewService } from './review/review.service';
 import { SupportModule } from './support/support.module';
 
@@ -33,7 +32,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     auctionModule,
     CartModule,
     OrderModule,
-    SellerModule,
     SupportModule,
   ],
   controllers: [AppController],
