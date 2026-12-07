@@ -2,9 +2,9 @@
 
 ## 1. Overview
 
-MarketLink uses a relational PostgreSQL database to manage users, roles, products, categories, shopping carts, orders, payments, deliveries, reviews, notifications and administrative activities.
+This document describes a proposed PostgreSQL schema for the agreed MarketLink workflows. It complements the logical model in [ER-DIAGRAM.md](ER-DIAGRAM.md); it does not claim that the database has already been implemented.
 
-The current database contains 18 tables and 114 columns. It supports product management, shopping, order processing, simulated payments and user administration.
+The schema covers buyer, seller and administrator accounts; seller approval; fixed-price sales and auctions; multi-seller orders; simulated payments, returns, reviews and in-app outbid notifications. Support and moderation tables from the original proposal are retained as supporting scope.
 
 ## 2. Database Tables
 
@@ -20,14 +20,9 @@ Stores registered user account information.
 | first_name    | character varying           | NOT NULL                            |
 | last_name     | character varying           | NOT NULL                            |
 | phone         | character varying           | NULL                                |
-| account_type  | character varying           | NOT NULL, CHECK                     |
-| company_name  | character varying           | NULL                                |
-| tax_id        | character varying           | NULL                                |
 | is_active     | boolean                     | NOT NULL, DEFAULT true              |
 | created_at    | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 | updated_at    | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
-
-The account type must be either `individual` or `company`. Company accounts must have a company name, while individual accounts must not.
 
 ### 2.2 `roles`
 
@@ -51,7 +46,23 @@ Associates users with their assigned roles.
 
 The table uses a composite primary key consisting of `user_id` and `role_id`.
 
-### 2.4 `categories`
+### 2.4 `seller_requests`
+
+Stores requests from buyers who want to become sellers.
+
+| Column           | Data type                   | Constraints                         |
+| :--------------- | :-------------------------- | :---------------------------------- |
+| seller_request_id | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| user_id          | integer                     | FK → users.user_id                  |
+| reviewed_by      | integer                     | FK → users.user_id, NULL            |
+| request_number   | integer                     | NOT NULL, CHECK 1–3                 |
+| status           | character varying           | NOT NULL, DEFAULT 'PENDING', CHECK  |
+| submitted_at     | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
+| reviewed_at      | timestamp without time zone | NULL                                |
+
+Request status can be `PENDING`, `APPROVED` or `REJECTED`. A unique constraint on `(user_id, request_number)` preserves each user's request sequence. A user may submit at most three requests in total; the limit must be enforced transactionally.
+
+### 2.5 `categories`
 
 Stores product categories and their hierarchy.
 
@@ -64,7 +75,7 @@ Stores product categories and their hierarchy.
 
 A category can have a parent category, allowing hierarchical organization.
 
-### 2.5 `products`
+### 2.6 `products`
 
 Stores products offered by sellers.
 
@@ -72,29 +83,53 @@ Stores products offered by sellers.
 | :------------- | :-------------------------- | :---------------------------------- |
 | product_id     | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
 | seller_id      | integer                     | FK → users.user_id                  |
+| category_id    | integer                     | FK → categories.category_id         |
 | name           | character varying           | NOT NULL                            |
-| description    | text                        | NULL                                |
-| price          | numeric                     | NOT NULL, CHECK >= 0                |
+| description    | text                        | NOT NULL                            |
+| sale_type      | character varying           | NOT NULL, CHECK                     |
+| price          | numeric                     | NULL, CHECK >= 0 when fixed-price   |
 | stock_quantity | integer                     | NOT NULL, DEFAULT 0, CHECK >= 0     |
 | unit           | character varying           | NULL                                |
-| status         | character varying           | NOT NULL, DEFAULT 'active', CHECK   |
+| location       | character varying           | NOT NULL                            |
+| image_url      | character varying           | NOT NULL                            |
+| status         | character varying           | NOT NULL, DEFAULT 'ACTIVE', CHECK   |
 | created_at     | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 | updated_at     | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 
-Product status can be `active`, `inactive` or `removed`.
+Sale type can be `FIXED_PRICE` or `AUCTION`. Every product belongs to exactly one category. A `FIXED_PRICE` product requires a non-negative price; an `AUCTION` product has no fixed sale price and uses its auction's starting and current prices. Product status can be `ACTIVE`, `INACTIVE` or `ARCHIVED`; a product may also be permanently deleted.
 
-### 2.6 `product_categories`
+### 2.7 `auctions`
 
-Connects products with categories.
+Stores auction schedules and state for products sold by auction.
 
-| Column      | Data type | Constraints                     |
-| :---------- | :-------- | :------------------------------ |
-| product_id  | integer   | PK, FK → products.product_id    |
-| category_id | integer   | PK, FK → categories.category_id |
+| Column            | Data type                   | Constraints                         |
+| :---------------- | :-------------------------- | :---------------------------------- |
+| auction_id        | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| product_id        | integer                     | FK → products.product_id            |
+| starting_price    | numeric                     | NOT NULL, CHECK >= 0                |
+| current_price     | numeric                     | NOT NULL, CHECK >= starting_price   |
+| minimum_increment | numeric                     | NOT NULL, CHECK > 0                 |
+| start_time        | timestamp without time zone | NOT NULL                            |
+| end_time          | timestamp without time zone | NOT NULL, CHECK > start_time        |
+| status            | character varying           | NOT NULL, CHECK                     |
 
-The table uses a composite primary key to implement a many-to-many relationship.
+Auction status can be `SCHEDULED`, `ACTIVE`, `ENDED` or `CANCELLED`. `current_price` starts at `starting_price`. Each auction sells one product unit. A product can have auction history, but only one scheduled or active auction and one unexpired winner offer may reserve it at a time.
 
-### 2.7 `carts`
+### 2.8 `bids`
+
+Stores accepted bids placed by users.
+
+| Column     | Data type                   | Constraints                         |
+| :--------- | :-------------------------- | :---------------------------------- |
+| bid_id     | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| auction_id | integer                     | FK → auctions.auction_id            |
+| bidder_id  | integer                     | FK → users.user_id                  |
+| amount     | numeric                     | NOT NULL, CHECK >= 0                |
+| created_at | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
+
+The backend validates that the bidder is not the seller, the auction is active and within its scheduled times, and the bid meets the starting-price or minimum-increment rule.
+
+### 2.9 `carts`
 
 Stores customer shopping carts.
 
@@ -107,7 +142,7 @@ Stores customer shopping carts.
 
 Each customer can have one shopping cart.
 
-### 2.8 `cart_items`
+### 2.10 `cart_items`
 
 Stores products and quantities added to shopping carts.
 
@@ -121,7 +156,7 @@ Stores products and quantities added to shopping carts.
 
 A unique constraint on `(cart_id, product_id)` prevents the same product from appearing more than once as a separate cart item.
 
-### 2.9 `orders`
+### 2.11 `orders`
 
 Stores customer orders.
 
@@ -130,33 +165,61 @@ Stores customer orders.
 | order_id         | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
 | customer_id      | integer                     | FK → users.user_id                  |
 | order_date       | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
-| status           | character varying           | NOT NULL, DEFAULT 'pending', CHECK  |
+| status           | character varying           | NOT NULL, DEFAULT 'PENDING_PAYMENT', CHECK |
 | total_amount     | numeric                     | NOT NULL, DEFAULT 0, CHECK >= 0     |
 | shipping_address | text                        | NOT NULL                            |
 | notes            | text                        | NULL                                |
 
-Order status can be `pending`, `confirmed`, `processing`, `shipped`, `delivered` or `cancelled`.
+Order status can be `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED` or `CANCELLED`. Order and payment statuses are tracked separately.
 
-### 2.10 `order_items`
+### 2.12 `seller_orders`
+
+Groups an order's items by seller so each seller can manage only their fulfillment portion.
+
+| Column             | Data type                   | Constraints                         |
+| :----------------- | :-------------------------- | :---------------------------------- |
+| seller_order_id    | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| order_id           | integer                     | FK → orders.order_id                |
+| seller_id          | integer                     | FK → users.user_id                  |
+| fulfillment_status | character varying           | NOT NULL, CHECK                     |
+| created_at         | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
+
+A unique constraint on `(order_id, seller_id)` permits one seller portion per seller in an order. After successful payment, fulfillment status follows `CONFIRMED`, `PROCESSING`, `SHIPPED` and `DELIVERED`.
+
+### 2.13 `order_items`
 
 Stores individual products included in orders.
 
-| Column        | Data type         | Constraints                        |
-| :------------ | :---------------- | :--------------------------------- |
-| order_item_id | integer           | PK, GENERATED ALWAYS AS IDENTITY   |
-| order_id      | integer           | FK → orders.order_id               |
-| product_id    | integer           | FK → products.product_id           |
-| seller_id     | integer           | FK → users.user_id                 |
-| quantity      | integer           | NOT NULL, CHECK > 0                |
-| unit_price    | numeric           | NOT NULL, CHECK >= 0               |
-| subtotal      | numeric           | NOT NULL, CHECK >= 0               |
-| status        | character varying | NOT NULL, DEFAULT 'pending', CHECK |
+| Column         | Data type         | Constraints                        |
+| :------------- | :---------------- | :--------------------------------- |
+| order_item_id  | integer           | PK, GENERATED ALWAYS AS IDENTITY   |
+| seller_order_id | integer          | FK → seller_orders.seller_order_id |
+| product_id     | integer           | FK → products.product_id           |
+| quantity       | integer           | NOT NULL, CHECK > 0                |
+| unit_price     | numeric           | NOT NULL, CHECK >= 0               |
+| subtotal       | numeric           | NOT NULL, CHECK >= 0               |
 
-The table stores the product quantity, unit price and subtotal for each order item.
+The table stores the purchased product, quantity, unit price and subtotal. A unique constraint on `(seller_order_id, product_id)` prevents duplicate product rows in one seller portion. Prices are snapshots and do not change when a product is edited later.
 
-Order item status can be `pending`, `confirmed`, `processing`, `shipped`, `delivered` or `cancelled`.
+### 2.14 `auction_winners`
 
-### 2.11 `payments`
+Stores sequential purchase offers to the highest remaining valid bidder.
+
+| Column           | Data type                   | Constraints                         |
+| :--------------- | :-------------------------- | :---------------------------------- |
+| winner_id        | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| auction_id       | integer                     | FK → auctions.auction_id            |
+| buyer_id         | integer                     | FK → users.user_id                  |
+| winning_bid_id   | integer                     | FK → bids.bid_id                    |
+| final_price      | numeric                     | NOT NULL, CHECK >= 0                |
+| order_id         | integer                     | FK → orders.order_id, NULL          |
+| awarded_at       | timestamp without time zone | NOT NULL                            |
+| status           | character varying           | NOT NULL, DEFAULT 'OFFER_PENDING', CHECK |
+| offer_expires_at | timestamp without time zone | NOT NULL                            |
+
+Offer status can be `OFFER_PENDING`, `PAYMENT_PENDING`, `PAID`, `PAYMENT_REJECTED`, `PAYMENT_TIMED_OUT` or `EXPIRED`. The order is null until checkout starts. Only one offer may be pending for an auction at a time, and at most one offer may become the paid winner.
+
+### 2.15 `payments`
 
 Stores payment attempts and their results.
 
@@ -166,13 +229,14 @@ Stores payment attempts and their results.
 | order_id              | integer                     | FK → orders.order_id                |
 | amount                | numeric                     | NOT NULL, CHECK >= 0                |
 | payment_method        | character varying           | NOT NULL, DEFAULT 'simulated'       |
-| status                | character varying           | NOT NULL, DEFAULT 'pending', CHECK  |
+| status                | character varying           | NOT NULL, DEFAULT 'PENDING', CHECK  |
 | transaction_reference | character varying           | UNIQUE, NULL                        |
+| idempotency_key       | character varying           | NOT NULL, UNIQUE                   |
 | created_at            | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 
-Payment status can be `pending`, `successful`, `rejected` or `timeout`.
+Payment status can be `PENDING`, `SUCCEEDED`, `REJECTED`, `TIMED_OUT` or `REFUNDED`. Payment is simulated; no real money or card data is processed.
 
-### 2.12 `stock_reservations`
+### 2.16 `stock_reservations`
 
 Tracks reserved product quantities during order processing.
 
@@ -181,13 +245,13 @@ Tracks reserved product quantities during order processing.
 | reservation_id | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
 | order_item_id  | integer                     | FK → order_items.order_item_id      |
 | quantity       | integer                     | NOT NULL, CHECK > 0                 |
-| status         | character varying           | NOT NULL, DEFAULT 'reserved', CHECK |
+| status         | character varying           | NOT NULL, DEFAULT 'RESERVED', CHECK |
 | reserved_at    | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
-| expires_at     | timestamp without time zone | NULL                                |
+| expires_at     | timestamp without time zone | NOT NULL                            |
 
-Reservation status can be `reserved`, `confirmed`, `released` or `expired`.
+Reservation status can be `RESERVED`, `CONFIRMED`, `RELEASED` or `EXPIRED`. A pending payment reserves stock for 15 minutes.
 
-### 2.13 `shipments`
+### 2.17 `shipments`
 
 Stores delivery information for individual order items.
 
@@ -195,16 +259,30 @@ Stores delivery information for individual order items.
 | :--------------- | :-------------------------- | :------------------------------------- |
 | shipment_id      | integer                     | PK, GENERATED ALWAYS AS IDENTITY       |
 | order_item_id    | integer                     | FK → order_items.order_item_id, UNIQUE |
-| tracking_number  | character varying           | UNIQUE, NULL                           |
-| shipping_address | text                        | NOT NULL                               |
-| status           | character varying           | NOT NULL, DEFAULT 'pending', CHECK     |
+| status           | character varying           | NOT NULL, CHECK                        |
 | shipped_at       | timestamp without time zone | NULL                                   |
 | delivered_at     | timestamp without time zone | NULL                                   |
 | created_at       | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP    |
 
-Shipment status can be `pending`, `preparing`, `shipped`, `delivered` or `failed`.
+Shipment status can only be `SHIPPED` or `DELIVERED`. Courier integration and additional delivery statuses are out of scope.
 
-### 2.14 `reviews`
+### 2.18 `returns`
+
+Stores return requests for delivered order items.
+
+| Column             | Data type                   | Constraints                         |
+| :----------------- | :-------------------------- | :---------------------------------- |
+| return_id          | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
+| order_item_id      | integer                     | FK → order_items.order_item_id   |
+| quantity           | integer                     | NOT NULL, CHECK > 0                 |
+| status             | character varying           | NOT NULL, DEFAULT 'REQUESTED', CHECK |
+| requested_at       | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
+| seller_received_at | timestamp without time zone | NULL                                |
+| refunded_at        | timestamp without time zone | NULL                                |
+
+Return status can be `REQUESTED`, `RECEIVED` or `REFUNDED`. The backend validates the 14-day window and that returned quantity does not exceed the delivered quantity. The simulated refund and inventory restoration occur after the seller confirms receipt.
+
+### 2.19 `reviews`
 
 Stores customer reviews of purchased products.
 
@@ -220,7 +298,7 @@ Stores customer reviews of purchased products.
 
 The unique constraint on `order_item_id` allows only one review per order item.
 
-### 2.15 `notifications`
+### 2.20 `notifications`
 
 Stores notifications sent to users.
 
@@ -233,7 +311,9 @@ Stores notifications sent to users.
 | is_read         | boolean                     | NOT NULL, DEFAULT false             |
 | created_at      | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 
-### 2.16 `audit_logs`
+Only in-app outbid notifications are supported; email and push notifications are out of scope.
+
+### 2.21 `audit_logs`
 
 Stores records of important actions performed in the application.
 
@@ -247,7 +327,7 @@ Stores records of important actions performed in the application.
 | details     | text                        | NULL                                |
 | created_at  | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 
-### 2.17 `support_tickets`
+### 2.22 `support_tickets`
 
 Stores customer support requests.
 
@@ -264,7 +344,7 @@ Stores customer support requests.
 
 Ticket status can be `open`, `in_progress`, `resolved` or `closed`.
 
-### 2.18 `reports`
+### 2.23 `reports`
 
 Stores reports submitted by users about products or reviews.
 
@@ -288,24 +368,25 @@ Report status can be `pending`, `under_review`, `accepted` or `rejected`.
 
 - One user can have multiple orders.
 - One user can have multiple products.
+- One user can submit seller requests; an administrator may review them.
 - One user can receive multiple notifications.
-- One order can contain multiple order items.
+- One category can contain multiple products and subcategories.
+- One product can have multiple auctions over time.
+- One auction can receive multiple bids and purchase offers.
+- One order is divided into seller orders; each seller order contains order items.
 - One order can have multiple payment attempts.
-- One category can have multiple subcategories.
 - One product can have multiple reviews.
 - One order item can have multiple stock reservations.
+- An order item can have one shipment and one review, and may have multiple return records.
 
-### 3.2 Many-to-many relationships
+### 3.2 Many-to-many relationship
 
 - Users and roles are connected through `user_roles`.
-- Products and categories are connected through `product_categories`.
 
 ### 3.3 Other relationships
 
-- Each customer can have one cart.
+- Each buyer can have one cart.
 - Each cart can contain multiple cart items.
-- Each order item can have one shipment.
-- Each order item can have one review.
 - Users can create and be assigned support tickets.
 - Users can submit reports about products or reviews.
 
@@ -322,56 +403,75 @@ The database uses the following constraints:
 
 ### 4.1 Automatically Generated IDs
 
-Sixteen tables use PostgreSQL identity columns with `GENERATED ALWAYS AS IDENTITY` for their primary keys.
+Twenty-two tables use PostgreSQL identity columns with `GENERATED ALWAYS AS IDENTITY` for their primary keys.
 
-The tables `user_roles` and `product_categories` use composite primary keys and do not have automatically generated ID columns.
+The `user_roles` table uses a composite primary key and does not have an automatically generated ID column.
 
 ### 4.2 Referential Actions
 
-The following `ON DELETE` rules are configured on foreign keys:
+The following `ON DELETE` rules are proposed for foreign keys:
 
-| Table              | Column             | References                | ON DELETE |
-| :----------------- | :----------------- | :------------------------ | :-------- |
-| audit_logs         | user_id            | users.user_id             | SET NULL  |
-| cart_items         | cart_id            | carts.cart_id             | CASCADE   |
-| cart_items         | product_id         | products.product_id       | CASCADE   |
-| carts              | customer_id        | users.user_id             | CASCADE   |
-| categories         | parent_category_id | categories.category_id    | SET NULL  |
-| notifications      | user_id            | users.user_id             | CASCADE   |
-| order_items        | order_id           | orders.order_id           | RESTRICT  |
-| order_items        | product_id         | products.product_id       | RESTRICT  |
-| order_items        | seller_id          | users.user_id             | RESTRICT  |
-| orders             | customer_id        | users.user_id             | NO ACTION |
-| payments           | order_id           | orders.order_id           | RESTRICT  |
-| product_categories | category_id        | categories.category_id    | CASCADE   |
-| product_categories | product_id         | products.product_id       | CASCADE   |
-| products           | seller_id          | users.user_id             | NO ACTION |
-| reports            | product_id         | products.product_id       | CASCADE   |
-| reports            | reported_by        | users.user_id             | NO ACTION |
-| reports            | review_id          | reviews.review_id         | CASCADE   |
-| reviews            | customer_id        | users.user_id             | NO ACTION |
-| reviews            | order_item_id      | order_items.order_item_id | NO ACTION |
-| reviews            | product_id         | products.product_id       | NO ACTION |
-| shipments          | order_item_id      | order_items.order_item_id | RESTRICT  |
-| stock_reservations | order_item_id      | order_items.order_item_id | RESTRICT  |
-| support_tickets    | assigned_to        | users.user_id             | SET NULL  |
-| support_tickets    | user_id            | users.user_id             | NO ACTION |
-| user_roles         | role_id            | roles.role_id             | RESTRICT  |
-| user_roles         | user_id            | users.user_id             | CASCADE   |
+| Table              | Column          | References                    | ON DELETE |
+| :----------------- | :-------------- | :---------------------------- | :-------- |
+| audit_logs         | user_id         | users.user_id                 | SET NULL  |
+| auction_winners    | auction_id      | auctions.auction_id           | RESTRICT  |
+| auction_winners    | buyer_id        | users.user_id                 | RESTRICT  |
+| auction_winners    | winning_bid_id  | bids.bid_id                   | RESTRICT  |
+| auction_winners    | order_id        | orders.order_id               | RESTRICT  |
+| auctions           | product_id      | products.product_id           | RESTRICT  |
+| bids               | auction_id      | auctions.auction_id           | RESTRICT  |
+| bids               | bidder_id       | users.user_id                 | RESTRICT  |
+| cart_items         | cart_id         | carts.cart_id                 | CASCADE   |
+| cart_items         | product_id      | products.product_id           | CASCADE   |
+| carts              | customer_id     | users.user_id                 | CASCADE   |
+| categories         | parent_category_id | categories.category_id      | SET NULL  |
+| notifications      | user_id         | users.user_id                 | CASCADE   |
+| order_items        | product_id      | products.product_id           | RESTRICT  |
+| order_items        | seller_order_id | seller_orders.seller_order_id | RESTRICT  |
+| orders             | customer_id     | users.user_id                 | NO ACTION |
+| payments           | order_id        | orders.order_id               | RESTRICT  |
+| products           | category_id     | categories.category_id        | RESTRICT  |
+| products           | seller_id       | users.user_id                 | NO ACTION |
+| reports            | product_id      | products.product_id           | CASCADE   |
+| reports            | reported_by     | users.user_id                 | NO ACTION |
+| reports            | review_id       | reviews.review_id             | CASCADE   |
+| returns            | order_item_id   | order_items.order_item_id     | RESTRICT  |
+| reviews            | customer_id     | users.user_id                 | NO ACTION |
+| reviews            | order_item_id   | order_items.order_item_id     | NO ACTION |
+| reviews            | product_id      | products.product_id           | NO ACTION |
+| seller_orders      | order_id        | orders.order_id               | RESTRICT  |
+| seller_orders      | seller_id       | users.user_id                 | RESTRICT  |
+| seller_requests    | reviewed_by     | users.user_id                 | SET NULL  |
+| seller_requests    | user_id         | users.user_id                 | RESTRICT  |
+| shipments          | order_item_id   | order_items.order_item_id     | RESTRICT  |
+| stock_reservations | order_item_id   | order_items.order_item_id     | RESTRICT  |
+| support_tickets    | assigned_to     | users.user_id                 | SET NULL  |
+| support_tickets    | user_id         | users.user_id                 | NO ACTION |
+| user_roles         | role_id         | roles.role_id                 | RESTRICT  |
+| user_roles         | user_id         | users.user_id                 | CASCADE   |
 
-`ON UPDATE` is configured as `NO ACTION` for all listed foreign keys.
+`ON UPDATE` is proposed as `NO ACTION` for all listed foreign keys.
 
 ## 5. Business Rules Requiring Backend Validation
 
-Some business rules require application-level validation and database transactions in addition to the constraints defined above.
+Some business rules require application-level validation and database transactions in addition to the constraints defined above:
 
-Examples include:
-
-- Ensuring that only users with the seller role can create products.
-- Preventing purchases when product stock is insufficient.
-- Preventing duplicate processing of successful payment results.
-- Allowing reviews only after successful delivery.
-- Updating product stock consistently when orders are processed.
+- New accounts start as buyers. Only an administrator can approve or reject seller requests; a user may submit at most three requests in total.
+- Only administrators can create or edit categories. A product belongs to exactly one category and is managed by its seller or an administrator.
+- A `FIXED_PRICE` product requires a non-negative price; an `AUCTION` product uses auction prices and has no fixed sale price. The catalog supports title search, filters by category, sale type, location and fixed-price range, sorts by title or price, and paginates results.
+- An auction sells one product unit. A seller can cancel only a `SCHEDULED` auction. A product can have multiple auctions over time, but no more than one `SCHEDULED` or `ACTIVE` auction at once. An auction with no bids ends without a winner; the seller may schedule another auction.
+- Bids are accepted only during an active auction, cannot be placed by the seller, and must satisfy the starting-price or minimum-increment rule. Concurrent bids must be serialized so the current price cannot move backwards.
+- When a new valid bid raises the price, earlier bidders whose highest bid is now lower receive an in-app notification. This is the only supported notification type; email and push are out of scope.
+- The highest valid bidder receives a 24-hour purchase offer. Auction checkout uses the existing order and payment flow; once payment starts, the existing 15-minute timeout applies. If the offer expires or payment is rejected or times out, its order attempt is cancelled and the next-highest bidder receives an offer. The product cannot be sold elsewhere while an offer or its payment is pending.
+- A multi-seller checkout creates one order and one payment flow, split into seller-specific order portions. Each seller can manage only their own portion.
+- Inventory is reserved atomically while payment is pending. A reservation expires after 15 minutes; rejection, cancellation or expiry releases it no more than once.
+- A successful payment confirms the order; a rejected payment cancels it. Repeated requests or payment events must not create another order or apply inventory changes or refunds twice. A late successful payment checks inventory again; if stock is available, the order continues, otherwise it is cancelled and a simulated refund is issued.
+- A buyer may cancel a paid, confirmed order within 24 hours if processing has not started. Cancellation triggers a simulated refund and restores inventory once.
+- Shipment statuses are only `SHIPPED` and `DELIVERED`. Buyers can view their own orders; sellers can view and update only their own order portions.
+- A buyer may request a return for any reason within 14 days of delivery and sends the product to the seller. The seller confirms receipt before the simulated refund and inventory restoration; repeated processing must not apply either effect twice.
+- Reviews require a delivered order item, contain a rating from 1 to 5 and an optional comment, and are limited to one per order item.
+- Recommendations show active products from the viewed product's category without personal profiling. The number and total value of successful sales are derived from orders and scoped to the seller or administrator.
+- The server verifies prices and stores checkout price snapshots. A buyer must confirm a changed price before purchase.
 
 These rules must be enforced by the backend application and, where appropriate, database transactions.
 
@@ -380,8 +480,8 @@ The `updated_at` columns have a `DEFAULT CURRENT_TIMESTAMP` value, which sets th
 ## 6. Database Summary
 
 - **Database management system:** PostgreSQL
-- **Number of tables:** 18
-- **Number of columns:** 114
-- **Number of foreign keys:** 26
-- **Identity primary keys:** 16
-- **Composite primary keys:** 2
+- **Number of tables:** 23
+- **Number of columns:** 151
+- **Number of foreign keys:** 36
+- **Identity primary keys:** 22
+- **Composite primary keys:** 1
