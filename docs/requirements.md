@@ -93,7 +93,6 @@ The following details are not defined in this document and must be agreed before
 
 - How simulated payment outcomes are triggered and what the buyer sees during a timeout.
 - How an order is split into seller portions when the cart contains products from multiple sellers.
-- Whether a seller may cancel a scheduled or active auction, and what happens to bids if it is cancelled.
 - Additional delivery statuses beyond basic shipped and delivered states. The specification does not require integration with a courier service.
 - The return shipping process and whether returned inventory is restored for resale.
 - Other notification types and where users view them; outbid notifications are stored in-app.
