@@ -11,7 +11,7 @@ import { auctionModule } from './auction/auction.module';
 import { CartModule } from './cart/cart.module';
 import { OrderModule } from './order/order.module';
 import { SellerModule } from './seller/seller.module';
-import { ReviewsService } from './review/review.service';
+import { ReviewService } from './review/review.service';
 import { SupportModule } from './support/support.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -37,7 +37,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     SupportModule,
   ],
   controllers: [AppController],
-  providers: [AppService, ReviewsService],
+  providers: [AppService, ReviewService],
 })
 export class AppModule {}
 
