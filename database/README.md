@@ -164,7 +164,7 @@ Stores customer orders.
 | :--------------- | :-------------------------- | :---------------------------------- |
 | order_id         | integer                     | PK, GENERATED ALWAYS AS IDENTITY    |
 | customer_id      | integer                     | FK → users.user_id                  |
-| order_date       | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
+| created_at       | timestamp without time zone | NOT NULL, DEFAULT CURRENT_TIMESTAMP |
 | status           | character varying           | NOT NULL, DEFAULT 'PENDING_PAYMENT', CHECK |
 | total_amount     | numeric                     | NOT NULL, DEFAULT 0, CHECK >= 0     |
 | shipping_address | text                        | NOT NULL                            |
