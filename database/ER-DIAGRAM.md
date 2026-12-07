@@ -251,16 +251,16 @@ erDiagram
 | `roles`, `user_roles` | Role catalog and user-to-role assignments, including buyer, seller, and administrator. |
 | `seller_requests` | Seller applications, decision status, administrator reviewer, and request number. The maximum of three requests per user must be enforced transactionally by the application or database. |
 | `categories` | Product categories, optionally arranged in a parent-child hierarchy. |
-| `products` | Seller-owned catalog items. Each product references exactly one category and stores its sale type, stock, location, required image URL, and active/archive state. For `FIXED_PRICE`, the existing `price` field is used; for `AUCTION`, the auction record stores the bidding prices. |
+| `products` | Seller-owned catalog items. Each product references exactly one category and stores its sale type, stock, location, required image URL, and active/archive state. For `FIXED_PRICE`, the non-negative `price` field is used; for `AUCTION`, the auction record stores the bidding prices. |
 | `auctions` | Auction schedules and current state for products sold by auction. Each auction sells one product unit. A product can have auction history, but no more than one scheduled, active, or awaiting a winner's purchase at a time. |
 | `bids` | Accepted bid history for an auction. Each bid belongs to one bidder and one auction. |
 | `carts`, `cart_items` | One cart per buyer and its product quantities. |
-| `orders` | Buyer checkout and order-level amount/status. |
+| `orders` | Buyer checkout and order-level amount/status. Statuses are `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, and `CANCELLED`. |
 | `auction_winners` | Sequential purchase offers to the highest remaining valid bidder. Each attempt references the selected bid and its order; status and offer expiry track whether it is awaiting checkout, awaiting payment, paid, payment-rejected, payment-timed-out, or expired. |
 | `seller_orders` | Groups an order's items by seller so each seller can manage only their fulfillment portion. A unique constraint on `(order_id, seller_id)` identifies each seller portion. |
 | `order_items` | Purchased product and quantity snapshots, including unit price and subtotal at checkout. |
-| `payments` | Simulated payment attempts and outcomes. An idempotency key supports safe processing of repeated payment events. |
-| `stock_reservations` | Inventory reserved for order items while payment is pending, including expiry and release state. |
+| `payments` | Simulated payment attempts and outcomes (`PENDING`, `SUCCEEDED`, `REJECTED`, `TIMED_OUT`, or `REFUNDED`). An idempotency key supports safe processing of repeated payment events. |
+| `stock_reservations` | Inventory reserved for order items while payment is pending, including the 15-minute expiry and release state. |
 | `shipments` | Delivery status for an order item. Only `SHIPPED` and `DELIVERED` are used; tracking through a real courier is outside this model. |
 | `returns` | Return request for an order item. A buyer may request one within 14 days of delivery; after the seller confirms receipt, the simulated refund is issued and inventory is restored. |
 | `reviews` | Buyer review tied to a delivered order item; one review per order item, with a rating and optional comment. |
@@ -271,9 +271,9 @@ erDiagram
 
 - One user can have multiple roles and multiple seller requests. A seller request belongs to one applicant and may be reviewed by one administrator.
 - A user's seller role is granted only after an administrator approves a request. Pending applicants remain buyers. The request limit is three per user.
-- Each product belongs to one seller and one category. Sellers can manage only their own products; administrator permissions are enforced by the application.
+- Each product belongs to one seller and exactly one category. Sellers can manage only their own products; administrators can manage all products and are the only users who can create or edit categories.
 - A product uses either `FIXED_PRICE` or `AUCTION` sale type. Fixed-price purchases continue to use the existing cart and checkout flow unchanged; auction purchases use the same order and payment system after a bidder is selected.
-- For `FIXED_PRICE`, `products.price` remains the sale price. For `AUCTION`, `auctions.starting_price`, `current_price`, and `minimum_increment` govern bids; fixed-price behavior is otherwise unchanged.
+- For `FIXED_PRICE`, `products.price` is the non-negative sale price. For `AUCTION`, `auctions.starting_price`, `current_price`, and `minimum_increment` govern bids; fixed-price behavior is otherwise unchanged.
 - Each auction is for one unit of the product. A product can have multiple auctions over time, but at most one may be `SCHEDULED` or `ACTIVE` at a time, and no new sale/auction may begin while a winner has an unexpired purchase offer. Auction status is `SCHEDULED`, `ACTIVE`, `ENDED`, or `CANCELLED`.
 - Sellers may cancel a `SCHEDULED` auction, but not one with any other status.
 - A user cannot bid on their own product. A bid is accepted only while its auction is `ACTIVE`, within the start/end time, and only if its amount is at least the current highest bid plus the auction's minimum increment (or at least the starting price when there are no bids).
@@ -287,11 +287,19 @@ erDiagram
 - Each buyer has at most one cart. A cart contains cart items, and the same product should appear at most once per cart.
 - An order belongs to one buyer and is split into one or more seller orders. Each seller order belongs to one seller and contains one or more order items.
 - A checkout containing products from multiple sellers creates one order and one payment flow, which may contain multiple payment attempts. Each seller can view and update only their own fulfillment portion.
+- Order statuses are `PENDING_PAYMENT`, `CONFIRMED`, `PROCESSING`, `SHIPPED`, `DELIVERED`, and `CANCELLED`. The normal order flow is `PENDING_PAYMENT` → `CONFIRMED` → `PROCESSING` → `SHIPPED` → `DELIVERED`; `CANCELLED` is terminal. A successful payment confirms the order, while a rejected payment cancels it.
+- Each seller portion follows `CONFIRMED` → `PROCESSING` → `SHIPPED` → `DELIVERED`; buyers can view only their own orders and portions.
+- Order and payment statuses are tracked separately.
 - Order items preserve the purchased product, quantity, and confirmed unit price so later product edits do not change historical orders.
+- At checkout, requested inventory is reserved atomically while payment is pending. The reservation expires after 15 minutes; rejection, cancellation, or expiry releases it no more than once.
+- Payment is simulated: it can return success or rejection, and no result within 15 minutes is treated as a timeout. The buyer sees payment as pending while waiting; no real money or card data is processed.
+- If a successful payment arrives after reservation expiry, inventory is checked again. If it is available, the system reserves it and confirms the order; otherwise, the order is cancelled and a simulated refund is issued.
+- A buyer may cancel a confirmed order within 24 hours of successful payment if the seller has not started processing. Cancellation triggers a simulated refund and restores inventory, each no more than once.
 - Inventory reservation and payment result processing must be atomic and idempotent. A repeated request or payment event must not duplicate an order, refund, or inventory adjustment.
+- If a product price changes before purchase confirmation, the buyer must confirm the new price.
 - Delivery uses only the `SHIPPED` and `DELIVERED` statuses; courier integration and additional delivery statuses are out of scope.
 - A review is allowed only for a delivered order item and at most one review is allowed per order item. It contains a rating from 1 to 5 and an optional text comment.
-- A buyer may request a return for any reason within 14 days of delivery. This is a MarketLink project rule applied consistently to all sellers, not a statement that EU consumer withdrawal law applies to private-person sales. After the seller confirms receipt, the system issues a simulated refund and restores the item to inventory.
+- A buyer may request a return for any reason within 14 days of delivery. This is a MarketLink project rule applied consistently to all sellers, not a statement that EU consumer withdrawal law applies to private-person sales. The buyer sends the product to the seller; after the seller confirms receipt, the system issues a simulated refund and restores the item to inventory.
 - Notifications are in-app and visible in the recipient's account. Outbid alerts are the only notification type supported; email and push notifications are not included.
 - Price/quantity checks, allowed status transitions, role permissions, the 24-hour cancellation window, reservation expiry, and one-time stock/refund effects require application validation and transactional handling in addition to relational constraints.
 
@@ -300,4 +308,5 @@ erDiagram
 - This file is the ER diagram and logical relationship model for issue #8. It intentionally does not repeat the full column types, constraint definitions, or referential actions documented for issue #9.
 - `product_categories` from the companion proposal is replaced here by `products.category_id`, matching the agreed one-category-per-product model and the existing API's single `categoryId`.
 - Auction-specific tables extend the model alongside fixed-price sales; they do not replace the existing fixed-price cart/order/payment workflow.
-- Recommendations and sales dashboards are derived from catalog and order data; separate persistence tables are not required by the current requirements.
+- Catalog search uses product titles; filters use category, sale type, location, and fixed-price ranges; sorting uses title or fixed/current auction price. Lists are paginated.
+- Recommendations show active products in the same category and do not use personal profiling. Sales overview metrics are derived from successful orders: sellers see their own sales, administrators see marketplace-wide sales, and buyers use order history.
