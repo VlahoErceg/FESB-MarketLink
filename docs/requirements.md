@@ -22,6 +22,7 @@ MarketLink is a multi-vendor marketplace. Buyers browse and order products, sell
 - A product can be sold either at a fixed price (`FIXED_PRICE`) or by auction (`AUCTION`). Existing fixed-price purchasing behavior remains unchanged.
 - Each auction sells one unit of a product. The seller sets a starting price, minimum bid increment, and start and end times.
 - Auction statuses are `SCHEDULED`, `ACTIVE`, `ENDED`, and `CANCELLED`. The seller may create a new auction after an earlier auction ends without a sale.
+- Sellers may cancel a `SCHEDULED` auction, but not one with any other status.
 - For a `FIXED_PRICE` product, the product price is used. For an `AUCTION` product, the auction's starting price, current price, and minimum increment govern bidding.
 - A product may have auction history, but may have at most one `SCHEDULED` or `ACTIVE` auction at a time.
 - Only administrators can create and edit categories.
