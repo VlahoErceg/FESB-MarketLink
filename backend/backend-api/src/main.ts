@@ -8,6 +8,12 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  app.enableCors({
+    origin: process.env.FRONTEND_ORIGIN
+      ? process.env.FRONTEND_ORIGIN.split(',').map((origin) => origin.trim())
+      : ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

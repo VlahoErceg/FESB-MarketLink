@@ -25,6 +25,30 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Demo authentication
+
+The API has mock authentication for local development and testing. Run the API on port `3000` and the frontend on port `5173`.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Buyer | `kupac@marketlink.test` | `Kupac123!` |
+| Seller | `prodavac@marketlink.test` | `Prodavac123!` |
+| Administrator | `admin@marketlink.test` | `Admin123!` |
+
+Available authentication endpoints:
+
+- `POST /auth/register` creates a buyer account and starts a session.
+- `POST /auth/login` returns an opaque Bearer token.
+- `GET /auth/me` returns the authenticated user.
+- `POST /auth/logout` invalidates the current session.
+- `GET /users/me` and `PUT /users/me` read and update the authenticated profile.
+
+Use the token as `Authorization: Bearer <token>` for protected endpoints. The API also documents its endpoints at `/api` (Swagger). Listing writes require the seller or administrator role; category writes require the administrator role.
+
+Users, sessions and listings are kept in memory; passwords are hashed with Node.js `scrypt`, and sessions remain valid until logout or an API restart. Restarting the API clears registrations, sessions and listings. Seeded demo accounts are not loaded when `NODE_ENV=production`; this mock implementation is not production authentication or persistent storage. User, session and listing repository interfaces are isolated behind Nest providers so they can later be replaced with database-backed implementations. Sellers can update or delete only their own listings; administrators can manage all listings. Category service operations remain stubs, but category writes are restricted to administrators.
+
+The frontend defaults to `http://localhost:3000`; set `VITE_API_URL` to override it. The API allows `http://localhost:5173` and `http://127.0.0.1:5173` by default; set `FRONTEND_ORIGIN` to a comma-separated list to change the allowed frontend origins.
+
 ## Project setup
 
 ```bash
