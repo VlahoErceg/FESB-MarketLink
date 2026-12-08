@@ -19,12 +19,13 @@ describe('UsersService', () => {
     await module.close();
   });
 
-  it('returns the authenticated user profile without its password hash', async () => {
-    const profile = await service.getProfile(1);
+  it('updates the authenticated user profile without exposing its password hash', async () => {
+    const profile = await service.updateProfile(1, { firstName: '  Ivana  ' });
 
     expect(profile).toMatchObject({
       id: 1,
       email: 'kupac@marketlink.test',
+      firstName: 'Ivana',
       roles: ['buyer'],
     });
     expect(profile).not.toHaveProperty('passwordHash');

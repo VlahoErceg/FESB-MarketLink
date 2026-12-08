@@ -45,12 +45,17 @@ describe('AppController (e2e)', () => {
     expect(registration.body.user).not.toHaveProperty('passwordHash');
 
     await request(app.getHttpServer())
-      .get('/users/me')
+      .get('/auth/me')
       .set('Authorization', `Bearer ${token}`)
       .expect(200)
       .expect(({ body }) => {
         expect(body.email).toBe('new-user@marketlink.test');
       });
+
+    await request(app.getHttpServer())
+      .get('/users/me')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(404);
 
     await request(app.getHttpServer())
       .post('/auth/logout')

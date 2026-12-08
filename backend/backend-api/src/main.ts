@@ -8,9 +8,10 @@ async function bootstrap() {
     instrument: ObserveInstrument,
   });
 
+  const frontendUrls = process.env.FRONTEND_URL || process.env.FRONTEND_ORIGIN;
   app.enableCors({
-    origin: process.env.FRONTEND_ORIGIN
-      ? process.env.FRONTEND_ORIGIN.split(',').map((origin) => origin.trim())
+    origin: frontendUrls
+      ? frontendUrls.split(',').map((origin) => origin.trim())
       : ['http://localhost:5173', 'http://127.0.0.1:5173'],
   });
 

@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Get,
   Put,
   UseGuards,
 } from '@nestjs/common';
@@ -17,11 +16,6 @@ import type { PublicUser } from '../auth/auth.types';
 @UseGuards(AccessTokenGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
-  @Get('me')
-  getProfile(@CurrentUser() user: PublicUser) {
-    return this.usersService.getProfile(user.id);
-  }
 
   @Put('me')
   updateProfile(

@@ -22,7 +22,9 @@ export class AccessTokenGuard implements CanActivate {
 
     const user = await this.authService.findUserByToken(match[1]);
     if (!user) {
-      throw new UnauthorizedException('Sesija nije valjana ili je istekla.');
+      throw new UnauthorizedException(
+        'Token nije valjan ili je sesija odjavljena.',
+      );
     }
 
     request.authToken = match[1];

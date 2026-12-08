@@ -18,15 +18,6 @@ export class UsersService {
     private readonly users: UsersRepository,
   ) {}
 
-  async getProfile(id: number): Promise<PublicUser> {
-    const user = await this.users.findById(id);
-    if (!user) {
-      throw new NotFoundException('Korisnik nije pronađen.');
-    }
-
-    return toPublicUser(user);
-  }
-
   async updateProfile(id: number, dto: UpdateUserDto): Promise<PublicUser> {
     const profile: UserProfileUpdate = {
       ...(dto.firstName !== undefined && { firstName: dto.firstName.trim() }),
