@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsUrl, Max, Min, validateSync } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUrl, Max, Min, validateSync } from 'class-validator';
 
 export enum NodeEnv {
   Development = 'development',
@@ -23,6 +23,18 @@ export class EnvironmentVariables {
   @IsOptional()
   @IsUrl({ protocols: ['http', 'https'], require_protocol: true, require_tld: false })
   FRONTEND_URL?: string;
+
+  @IsOptional()
+  @IsString()
+  OBSERVE_APP_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  OBSERVE_APP_SECRET?: string;
+}
+
+export function isObserveEnabled() {
+  return Boolean(process.env.OBSERVE_APP_KEY && process.env.OBSERVE_APP_SECRET);
 }
 
 export function validateEnv(config: Record<string, unknown>) {
