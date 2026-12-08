@@ -1,4 +1,4 @@
-type MockUserRole = 'BUYER' | 'SELLER' | 'ADMIN';
+type MockUserRole = 'buyer' | 'seller' | 'admin';
 
 export const mockUsers: ReadonlyArray<{
   id: number;
@@ -14,7 +14,7 @@ export const mockUsers: ReadonlyArray<{
     password: 'Kupac123!',
     firstName: 'Ivan',
     lastName: 'Horvat',
-    role: 'BUYER',
+    role: 'buyer',
   },
   {
     id: 2,
@@ -22,7 +22,7 @@ export const mockUsers: ReadonlyArray<{
     password: 'Prodavac123!',
     firstName: 'Marko',
     lastName: 'Kovac',
-    role: 'SELLER',
+    role: 'seller',
   },
   {
     id: 3,
@@ -30,6 +30,6 @@ export const mockUsers: ReadonlyArray<{
     password: 'Admin123!',
     firstName: 'Ana',
     lastName: 'Administrator',
-    role: 'ADMIN',
+    role: 'admin',
   },
 ];

@@ -1,17 +1,11 @@
 import { ConflictException, Injectable } from '@nestjs/common';
-import type { AuthUser, UserRole } from './auth.types';
+import type { AuthUser } from './auth.types';
 import { mockUsers } from './mock-users';
 import { hashPasswordSync } from './password';
 import type {
   UserProfileUpdate,
   UsersRepository,
 } from './users.repository';
-
-const roleMap: Record<'BUYER' | 'SELLER' | 'ADMIN', UserRole> = {
-  BUYER: 'buyer',
-  SELLER: 'seller',
-  ADMIN: 'admin',
-};
 
 @Injectable()
 export class InMemoryUsersRepository implements UsersRepository {
@@ -29,7 +23,7 @@ export class InMemoryUsersRepository implements UsersRepository {
         email: mockUser.email.toLowerCase(),
         firstName: mockUser.firstName,
         lastName: mockUser.lastName,
-        roles: [roleMap[mockUser.role]],
+        roles: [mockUser.role],
         passwordHash: hashPasswordSync(mockUser.password),
       };
       this.users.set(user.id, user);
