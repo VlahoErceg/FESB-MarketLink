@@ -79,25 +79,88 @@ VALUES
 (910008, 'nika.radic@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Nika', 'Radić', '+385911000008', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '1 day')
 ON CONFLICT DO NOTHING;
 
--- 2. Roles and user-role assignments
-INSERT INTO public.roles (role_id, role_name, description) OVERRIDING SYSTEM VALUE VALUES
-(910001, 'BUYER', 'Kupac na marketplaceu'),
-(910002, 'SELLER', 'Prodavatelj s odobrenim zahtjevom'),
-(910003, 'ADMIN', 'Administrator platforme')
-ON CONFLICT DO NOTHING;
+-- 2. Ensure canonical application roles without replacing any pre-existing roles.
+INSERT INTO public.roles (role_name, description)
+SELECT required.role_name, required.description
+FROM (VALUES
+    ('buyer'::varchar, 'Kupac na marketplaceu'::text),
+    ('seller'::varchar, 'Prodavatelj s odobrenim zahtjevom'::text),
+    ('admin'::varchar, 'Administrator platforme'::text)
+) AS required(role_name, description)
+WHERE NOT EXISTS (
+    SELECT 1 FROM public.roles existing WHERE existing.role_name = required.role_name
+)
+ON CONFLICT (role_name) DO NOTHING;
 
-INSERT INTO public.user_roles (user_id, role_id, assigned_at) VALUES
-(910001, 910003, CURRENT_TIMESTAMP - INTERVAL '100 days'),
-(910002, 910001, CURRENT_TIMESTAMP - INTERVAL '80 days'),
-(910002, 910002, CURRENT_TIMESTAMP - INTERVAL '70 days'),
-(910003, 910001, CURRENT_TIMESTAMP - INTERVAL '75 days'),
-(910003, 910002, CURRENT_TIMESTAMP - INTERVAL '65 days'),
-(910004, 910001, CURRENT_TIMESTAMP - INTERVAL '40 days'),
-(910005, 910001, CURRENT_TIMESTAMP - INTERVAL '35 days'),
-(910006, 910001, CURRENT_TIMESTAMP - INTERVAL '30 days'),
-(910007, 910001, CURRENT_TIMESTAMP - INTERVAL '20 days'),
-(910008, 910001, CURRENT_TIMESTAMP - INTERVAL '10 days')
-ON CONFLICT DO NOTHING;
+-- Migrate assignments from the earlier seed's reserved role IDs to the canonical IDs.
+-- Keep those seed-created role rows, but rename them so they cannot shadow application roles.
+DO $$
+DECLARE
+    role_map record;
+    canonical_role_id integer;
+BEGIN
+    FOR role_map IN
+        SELECT * FROM (VALUES
+            (910001, 'buyer'::varchar, 'seed_legacy_buyer_910001'::varchar),
+            (910002, 'seller'::varchar, 'seed_legacy_seller_910002'::varchar),
+            (910003, 'admin'::varchar, 'seed_legacy_admin_910003'::varchar)
+        ) AS role_mappings(seed_role_id, role_name, legacy_name)
+    LOOP
+        SELECT role_id INTO canonical_role_id
+        FROM public.roles
+        WHERE role_name = role_map.role_name;
+
+        IF canonical_role_id IS NULL THEN
+            RAISE EXCEPTION 'Seed aborted: canonical role % is missing', role_map.role_name;
+        END IF;
+
+        IF canonical_role_id <> role_map.seed_role_id THEN
+            IF EXISTS (
+                SELECT 1
+                FROM public.user_roles legacy_assignment
+                JOIN public.user_roles canonical_assignment
+                  ON canonical_assignment.user_id = legacy_assignment.user_id
+                 AND canonical_assignment.role_id = canonical_role_id
+                WHERE legacy_assignment.role_id = role_map.seed_role_id
+            ) THEN
+                RAISE EXCEPTION 'Seed aborted: duplicate assignments exist for role %', role_map.role_name;
+            END IF;
+
+            UPDATE public.user_roles
+            SET role_id = canonical_role_id
+            WHERE role_id = role_map.seed_role_id;
+
+            IF EXISTS (
+                SELECT 1 FROM public.roles existing
+                WHERE existing.role_name = role_map.legacy_name
+                  AND existing.role_id <> role_map.seed_role_id
+            ) THEN
+                RAISE EXCEPTION 'Seed aborted: reserved legacy role name % is already in use', role_map.legacy_name;
+            END IF;
+
+            UPDATE public.roles
+            SET role_name = role_map.legacy_name
+            WHERE role_id = role_map.seed_role_id;
+        END IF;
+    END LOOP;
+END $$;
+
+INSERT INTO public.user_roles (user_id, role_id, assigned_at)
+SELECT assignments.user_id, roles.role_id, assignments.assigned_at
+FROM (VALUES
+    (910001, 'admin'::varchar, CURRENT_TIMESTAMP - INTERVAL '100 days'),
+    (910002, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '80 days'),
+    (910002, 'seller'::varchar, CURRENT_TIMESTAMP - INTERVAL '70 days'),
+    (910003, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '75 days'),
+    (910003, 'seller'::varchar, CURRENT_TIMESTAMP - INTERVAL '65 days'),
+    (910004, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '40 days'),
+    (910005, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '35 days'),
+    (910006, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '30 days'),
+    (910007, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '20 days'),
+    (910008, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '10 days')
+) AS assignments(user_id, role_name, assigned_at)
+JOIN public.roles ON roles.role_name = assignments.role_name
+ON CONFLICT (user_id, role_id) DO NOTHING;
 
 -- 3. Seller requests
 INSERT INTO public.seller_requests
