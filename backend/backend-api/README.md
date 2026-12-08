@@ -21,6 +21,18 @@
   <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
   [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
 
+## PostgreSQL connection
+
+The API connects to PostgreSQL through TypeORM at startup. From `backend/backend-api`, copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and `DB_DATABASE` for your local PostgreSQL instance. The real `.env` file is ignored by Git.
+
+Start the API from the monorepo root with:
+
+```bash
+pnpm --filter backend-api dev
+```
+
+The server validates the connection settings before connecting. TypeORM schema synchronization is disabled, so starting the API will not create or alter tables. Test runs skip the database module, which keeps the current unit and e2e tests independent of a running PostgreSQL server.
+
 ## Description
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
