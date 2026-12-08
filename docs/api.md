@@ -2,7 +2,7 @@
 
 Base URL: `http://localhost:3000`
 
-All endpoints return JSON. Authentication endpoints are public; user and store endpoints require a valid token (coming soon).
+All endpoints return JSON. Registration and login are public; protected endpoints require a valid Bearer token.
 
 ---
 
@@ -105,31 +105,19 @@ curl -X POST http://localhost:3000/auth/login \
 
 ---
 
-## Users
-
-### Get Profile
+### Current User
 
 Return the authenticated user's profile.
 
-`GET /users/me`
+`GET /auth/me`
 
-**Example**
+Send the token returned by registration or login using `Authorization: Bearer <token>`.
 
-Browser (all OS):
+---
 
-```
-http://localhost:3000/users/me
-```
+## Users
 
-**Response `200`**
-
-```json
-{
-  "message": "This action returns the user profile with id: 1"
-}
-```
-
-> **Planned:** Will return `{ id, email, firstName, lastName, phone, storeId }`.
+Update the authenticated user's profile. Read it with `GET /auth/me`.
 
 ---
 

@@ -1,15 +1,36 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { ListingsService } from './listings.service';
 import { CreateListingDto } from './dto/create-listing.dto';
 import { UpdateListingDto } from './dto/update-listing.dto';
+import { AccessTokenGuard } from '../auth/access-token.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { Roles } from '../auth/roles.decorator';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { PublicUser } from '../auth/auth.types';
 
 @Controller('listings')
 export class ListingsController {
   constructor(private readonly listingsService: ListingsService) {}
 
   @Post()
-  create(@Body() createListingDto: CreateListingDto) {
-    return this.listingsService.create(createListingDto);
+  @ApiBearerAuth()
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles('seller', 'admin')
+  create(
+    @Body() createListingDto: CreateListingDto,
+    @CurrentUser() user: PublicUser,
+  ) {
+    return this.listingsService.create(createListingDto, user);
   }
 
   @Get()
@@ -23,12 +44,22 @@ export class ListingsController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateListingDto: UpdateListingDto) {
-    return this.listingsService.update(+id, updateListingDto);
+  @ApiBearerAuth()
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles('seller', 'admin')
+  update(
+    @Param('id') id: string,
+    @Body() updateListingDto: UpdateListingDto,
+    @CurrentUser() user: PublicUser,
+  ) {
+    return this.listingsService.update(+id, updateListingDto, user);
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.listingsService.remove(+id);
+  @ApiBearerAuth()
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles('seller', 'admin')
+  remove(@Param('id') id: string, @CurrentUser() user: PublicUser) {
+    return this.listingsService.remove(+id, user);
   }
 }

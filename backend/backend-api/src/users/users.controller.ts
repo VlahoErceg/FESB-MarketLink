@@ -1,18 +1,27 @@
-import { Controller, Get, Put, Param, Body, ParseIntPipe } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Put,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { AccessTokenGuard } from '../auth/access-token.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { PublicUser } from '../auth/auth.types';
 
 @Controller('users')
+@ApiBearerAuth()
+@UseGuards(AccessTokenGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Get('me')
-  getProfile() {
-    return this.usersService.getProfile(1);
-  }
-
   @Put('me')
-  updateProfile(@Body() dto: UpdateUserDto) {
-    return this.usersService.updateProfile(1, dto);
+  updateProfile(
+    @CurrentUser() user: PublicUser,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.usersService.updateProfile(user.id, dto);
   }
 }

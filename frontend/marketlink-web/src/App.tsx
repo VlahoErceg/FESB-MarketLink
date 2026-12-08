@@ -17,10 +17,38 @@ import { DashboardPage } from './pages/DashboardPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ProductPage } from './pages/ProductPage'
 import { ShopPage } from './pages/ShopPage'
-import type { AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, Review, Role, User } from './types'
+import type { AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, Review, User } from './types'
+import {
+  clearAccessToken,
+  getAccessToken,
+  getCurrentUser,
+  login,
+  logout,
+  register,
+  storeAccessToken,
+  type AuthUser,
+} from './auth-api'
 import { orderStatus } from './utils/orders'
 import { labelForRole } from './utils/roles'
 import { storage } from './utils/storage'
+
+type AuthMode = 'login' | 'register'
+
+function mapAuthUser(authUser: AuthUser): User {
+  const role = (['admin', 'seller', 'buyer'] as const).find((candidate) =>
+    authUser.roles.includes(candidate),
+  )
+  if (!role) {
+    throw new Error('Korisnički račun nema dodijeljenu ulogu.')
+  }
+
+  return {
+    id: String(authUser.id),
+    name: `${authUser.firstName} ${authUser.lastName}`.trim(),
+    email: authUser.email,
+    role,
+  }
+}
 
 function App() {
   const [page, setPage] = useState<Page>('shop')
@@ -29,12 +57,17 @@ function App() {
   const [favorites, setFavorites] = useState<number[]>(() => storage.read('favorites', []))
   const [orders, setOrders] = useState<Order[]>(() => storage.read('orders', []))
   const [notices, setNotices] = useState<Notice[]>(() => storage.read('notices', []))
-  const [user, setUser] = useState<User | null>(() => storage.read('user', null))
+  const [user, setUser] = useState<User | null>(null)
   const [authOpen, setAuthOpen] = useState(false)
   const [authReturnToCheckout, setAuthReturnToCheckout] = useState(false)
-  const [authName, setAuthName] = useState('')
+  const [authMode, setAuthMode] = useState<AuthMode>('login')
+  const [authFirstName, setAuthFirstName] = useState('')
+  const [authLastName, setAuthLastName] = useState('')
   const [authEmail, setAuthEmail] = useState('')
-  const [authRole, setAuthRole] = useState<Role>('buyer')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authRestoring, setAuthRestoring] = useState(() => Boolean(getAccessToken()))
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [paymentOutcome, setPaymentOutcome] = useState<PaymentOutcome>('success')
   const [paymentMessage, setPaymentMessage] = useState('')
@@ -57,8 +90,28 @@ function App() {
   useEffect(() => { storage.write('favorites', favorites) }, [favorites])
   useEffect(() => { storage.write('orders', orders) }, [orders])
   useEffect(() => { storage.write('notices', notices) }, [notices])
-  useEffect(() => { storage.write('user', user) }, [user])
   useEffect(() => { storage.write('auction-bids', auctionUpdates) }, [auctionUpdates])
+  useEffect(() => {
+    if (!getAccessToken()) return
+
+    let active = true
+    getCurrentUser()
+      .then((authUser) => {
+        if (active) setUser(mapAuthUser(authUser))
+      })
+      .catch((error: unknown) => {
+        clearAccessToken()
+        if (active) {
+          setUser(null)
+          setToast(error instanceof Error ? `Sesija nije obnovljena: ${error.message}` : 'Sesija nije obnovljena.')
+        }
+      })
+      .finally(() => {
+        if (active) setAuthRestoring(false)
+      })
+
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1_000)
     return () => window.clearInterval(timer)
@@ -110,8 +163,8 @@ function App() {
 
   function requestCheckout() {
     if (!cartItems.length) return
-    if (user && user.role !== 'buyer') { setToast('Demo narudžbu može predati samo korisnik s ulogom Kupac.'); return }
-    if (!user) { setAuthReturnToCheckout(true); setAuthOpen(true); return }
+    if (user && user.role !== 'buyer') { setToast('Narudžbu može predati samo prijavljeni kupac.'); return }
+    if (!user) { setAuthMode('login'); setAuthReturnToCheckout(true); setAuthOpen(true); return }
     setPaymentMessage('')
     setCheckoutOpen(true)
   }
@@ -120,8 +173,8 @@ function App() {
     const lot = auctionLots.find((item) => item.id === id)
     if (!lot) return
     if (new Date(lot.end_time).getTime() <= now) { setToast('Aukcija je završena; ponude više nisu moguće.'); return }
-    if (!user) { setPendingAuctionId(id); setAuthRole('buyer'); setAuthOpen(true); setToast('Prijavi se kao kupac prije slanja ponude.'); return }
-    if (user.role !== 'buyer') { setToast('Za ponudu odaberi demo ulogu Kupac.'); return }
+    if (!user) { setPendingAuctionId(id); setAuthMode('login'); setAuthOpen(true); setToast('Prijavi se kao kupac prije slanja ponude.'); return }
+    if (user.role !== 'buyer') { setToast('Za slanje ponude potreban je prijavljeni kupac.'); return }
     setBidAuctionId(id)
     setAuctionBidAmount(String((auctionUpdates[id]?.bid ?? lot.bid) + 5))
   }
@@ -138,36 +191,81 @@ function App() {
     setToast('Ponuda je spremljena u ovom demo pregledniku.')
   }
 
-  function handleSignIn(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const emailName = authEmail.split('@')[0]?.replace(/[._-]+/g, ' ').trim()
-    const nextUser: User = { id: `demo-${authEmail.toLowerCase()}`, name: authName.trim() || emailName || 'MarketLink korisnik', email: authEmail, role: authRole }
-    setUser(nextUser)
-    setAuthOpen(false)
-    setPage(authRole === 'buyer' ? page : 'dashboard')
-    addNotice(`Prijavljeni ste kao ${labelForRole[authRole].toLocaleLowerCase('hr')}.`)
-    if (authReturnToCheckout) {
-      setAuthReturnToCheckout(false)
-      if (authRole === 'buyer') setCheckoutOpen(true)
-      else setToast('Za kupnju promijeni demo ulogu na Kupac.')
-    }
-    if (pendingAuctionId !== null) {
-      const id = pendingAuctionId
-      setPendingAuctionId(null)
-      if (authRole === 'buyer') {
-        const lot = auctionLots.find((item) => item.id === id)
-        if (lot && new Date(lot.end_time).getTime() > now) { setBidAuctionId(id); setAuctionBidAmount(String((auctionUpdates[id]?.bid ?? lot.bid) + 5)) }
-        else setToast('Aukcija je završena; ponude više nisu moguće.')
+  async function completeAuth(mode: AuthMode, email: string, password: string) {
+    if (authBusy) return
+
+    setAuthBusy(true)
+    setAuthError('')
+    try {
+      const response = mode === 'login'
+        ? await login(email, password)
+        : await register({
+            email,
+            password,
+            firstName: authFirstName,
+            lastName: authLastName,
+          })
+      const nextUser = mapAuthUser(response.user)
+      storeAccessToken(response.accessToken)
+      setUser(nextUser)
+      setAuthOpen(false)
+      setPage(nextUser.role === 'buyer' ? page : 'dashboard')
+      addNotice(`Prijavljeni ste kao ${labelForRole[nextUser.role].toLocaleLowerCase('hr')}.`)
+
+      if (authReturnToCheckout) {
+        setAuthReturnToCheckout(false)
+        if (nextUser.role === 'buyer') setCheckoutOpen(true)
+        else setToast('Za kupnju potreban je račun Kupac.')
       }
-      else setToast('Za ponudu se prijavi kao Kupac.')
+
+      if (pendingAuctionId !== null) {
+        const id = pendingAuctionId
+        setPendingAuctionId(null)
+        if (nextUser.role === 'buyer') {
+          const lot = auctionLots.find((item) => item.id === id)
+          if (lot && new Date(lot.end_time).getTime() > now) {
+            setBidAuctionId(id)
+            setAuctionBidAmount(String((auctionUpdates[id]?.bid ?? lot.bid) + 5))
+          } else {
+            setToast('Aukcija je završena; ponude više nisu moguće.')
+          }
+        } else {
+          setToast('Za ponudu je potreban račun Kupac.')
+        }
+      }
+
+      setAuthFirstName('')
+      setAuthLastName('')
+      setAuthEmail('')
+      setAuthPassword('')
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Prijava nije uspjela.')
+    } finally {
+      setAuthBusy(false)
     }
-    setAuthName('')
-    setAuthEmail('')
+  }
+
+  function handleAuthSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void completeAuth(authMode, authEmail, authPassword)
+  }
+
+  async function handleLogout() {
+    try {
+      await logout()
+      setToast('Odjavljeni ste.')
+    } catch (error) {
+      setToast(error instanceof Error ? `Odjavljeni ste lokalno: ${error.message}` : 'Odjavljeni ste lokalno.')
+    } finally {
+      clearAccessToken()
+      setUser(null)
+      setPage('shop')
+    }
   }
 
   function completePayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!user) { setCheckoutOpen(false); setAuthReturnToCheckout(true); setAuthOpen(true); return }
+    if (!user) { setCheckoutOpen(false); setAuthMode('login'); setAuthReturnToCheckout(true); setAuthOpen(true); return }
     if (user.role !== 'buyer') { setPaymentMessage('Za predaju narudžbe prijavi se s demo ulogom Kupac.'); return }
     const invalidLine = cart.find((line) => (products.find((product) => product.id === line.productId)?.stock ?? 0) < line.quantity)
     if (invalidLine) { setPaymentMessage('Zaliha artikla promijenila se. Uredi košaricu prije nove potvrde.'); return }
@@ -273,11 +371,25 @@ function App() {
   }
 
   function startSelling() {
-    if (!user) setAuthOpen(true); else { setPage('dashboard'); setShowNewProduct(true) }
+    if (!user) { setAuthMode('login'); setAuthOpen(true); return }
+    if (user.role === 'seller') {
+      setPage('dashboard')
+      setShowNewProduct(true)
+      return
+    }
+    if (user.role === 'admin') {
+      setPage('dashboard')
+      setShowNewProduct(false)
+      return
+    }
+    setToast('Računu nije dodijeljena uloga Prodavač.')
   }
 
   function closeAuth() {
-    setAuthOpen(false); setAuthReturnToCheckout(false)
+    if (authBusy) return
+    setAuthOpen(false)
+    setAuthReturnToCheckout(false)
+    setAuthError('')
   }
 
   const bidLot = auctionLots.find((lot) => lot.id === bidAuctionId)
@@ -291,12 +403,13 @@ function App() {
         notices={notices}
         unreadCount={unreadCount}
         notificationOpen={notificationOpen}
+        authRestoring={authRestoring}
         onHome={() => setPage('shop')}
         onOpenPage={openPage}
         onToggleNotifications={() => setNotificationOpen(!notificationOpen)}
         onMarkAllRead={() => setNotices((current) => current.map((notice) => ({ ...notice, read: true })))}
-        onLogin={() => setAuthOpen(true)}
-        onLogout={() => { setUser(null); setPage('shop'); setToast('Odjavljeni ste.') }}
+        onLogin={() => { setAuthMode('login'); setAuthOpen(true) }}
+        onLogout={() => void handleLogout()}
       />
 
       {page === 'shop' && (
@@ -343,7 +456,6 @@ function App() {
           roleSales={roleSales}
           unreadCount={unreadCount}
           showNewProduct={showNewProduct}
-          onRoleChange={(role) => setUser({ ...user, role })}
           onToggleNewProduct={() => setShowNewProduct(!showNewProduct)}
           onAddProduct={addProduct}
           onUpdateStock={updateStock}
@@ -364,13 +476,20 @@ function App() {
 
       {authOpen && (
         <AuthModal
+          mode={authMode}
+          firstName={authFirstName}
+          lastName={authLastName}
           email={authEmail}
-          name={authName}
-          role={authRole}
+          password={authPassword}
+          error={authError}
+          busy={authBusy}
+          onModeChange={(mode) => { setAuthMode(mode); setAuthError('') }}
+          onFirstNameChange={setAuthFirstName}
+          onLastNameChange={setAuthLastName}
           onEmailChange={setAuthEmail}
-          onNameChange={setAuthName}
-          onRoleChange={setAuthRole}
-          onSubmit={handleSignIn}
+          onPasswordChange={setAuthPassword}
+          onDemoLogin={(email, password) => void completeAuth('login', email, password)}
+          onSubmit={handleAuthSubmit}
           onClose={closeAuth}
         />
       )}

@@ -1,12 +1,37 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { toPublicUser, type PublicUser } from '../auth/auth.types';
+import {
+  USERS_REPOSITORY,
+  type UserProfileUpdate,
+  type UsersRepository,
+} from '../auth/users.repository';
+import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
 export class UsersService {
-  getProfile(id: number) {
-    return `This action returns the user profile with id: ${id}`;
-  }
+  constructor(
+    @Inject(USERS_REPOSITORY)
+    private readonly users: UsersRepository,
+  ) {}
 
-  updateProfile(id: number, dto: any) {
-    return `This action updates the user profile with id: ${id}`;
+  async updateProfile(id: number, dto: UpdateUserDto): Promise<PublicUser> {
+    const profile: UserProfileUpdate = {
+      ...(dto.firstName !== undefined && { firstName: dto.firstName.trim() }),
+      ...(dto.lastName !== undefined && { lastName: dto.lastName.trim() }),
+      ...(dto.email !== undefined && {
+        email: dto.email.trim().toLowerCase(),
+      }),
+      ...(dto.phone !== undefined && { phone: dto.phone.trim() }),
+    };
+    const user = await this.users.updateProfile(id, profile);
+    if (!user) {
+      throw new NotFoundException('Korisnik nije pronađen.');
+    }
+
+    return toPublicUser(user);
   }
 }

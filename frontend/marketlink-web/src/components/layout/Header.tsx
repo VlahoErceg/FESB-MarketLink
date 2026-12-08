@@ -7,6 +7,7 @@ type HeaderProps = {
   notices: Notice[]
   unreadCount: number
   notificationOpen: boolean
+  authRestoring: boolean
   onHome: () => void
   onOpenPage: (page: Page) => void
   onToggleNotifications: () => void
@@ -15,7 +16,7 @@ type HeaderProps = {
   onLogout: () => void
 }
 
-export function Header({ page, user, cartCount, notices, unreadCount, notificationOpen, onHome, onOpenPage, onToggleNotifications, onMarkAllRead, onLogin, onLogout }: HeaderProps) {
+export function Header({ page, user, cartCount, notices, unreadCount, notificationOpen, authRestoring, onHome, onOpenPage, onToggleNotifications, onMarkAllRead, onLogin, onLogout }: HeaderProps) {
   return (
     <>
       <div className="announcement"><span>✦</span> Dobri proizvodi zaslužuju novi dom. <a href="#catalog">Istraži ponudu <span>↗</span></a></div>
@@ -32,7 +33,7 @@ export function Header({ page, user, cartCount, notices, unreadCount, notificati
           <button className="cart-trigger" onClick={() => onOpenPage('cart')}>Košarica <b>{cartCount}</b></button>
           {user
             ? <button className="user-pill" onClick={onLogout}><span>{user.name.split(' ').map((name) => name[0]).join('').slice(0, 2)}</span>{user.name.split(' ')[0]} · Odjava</button>
-            : <button className="login-button" onClick={onLogin}>Prijava</button>}
+            : <button className="login-button" disabled={authRestoring} onClick={onLogin}>{authRestoring ? 'Provjera…' : 'Prijava'}</button>}
         </div>
         {notificationOpen && (
           <div className="notification-panel">

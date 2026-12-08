@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react'
 import { SalesChart } from '../components/SalesChart'
 import { categories, cities, conditions } from '../data/catalog'
-import type { Order, Product, Role, User } from '../types'
+import type { Order, Product, User } from '../types'
 import { labelForRole } from '../utils/roles'
 
 type DashboardPageProps = {
@@ -12,14 +12,13 @@ type DashboardPageProps = {
   roleSales: number
   unreadCount: number
   showNewProduct: boolean
-  onRoleChange: (role: Role) => void
   onToggleNewProduct: () => void
   onAddProduct: (event: FormEvent<HTMLFormElement>) => void
   onUpdateStock: (productId: number, stock: number) => void
   onToggleActive: (productId: number) => void
 }
 
-export function DashboardPage({ user, orders, activeProducts, sellerProducts, roleSales, unreadCount, showNewProduct, onRoleChange, onToggleNewProduct, onAddProduct, onUpdateStock, onToggleActive }: DashboardPageProps) {
+export function DashboardPage({ user, orders, activeProducts, sellerProducts, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onToggleActive }: DashboardPageProps) {
   return (
     <>
       <main className="app-page">
@@ -29,11 +28,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
             <h1>{user.role === 'admin' ? 'Pregled tržnice.' : user.role === 'seller' ? 'Moja prodaja.' : 'Moj pregled.'}</h1>
             <p>Podaci i radnje demonstriraju sučelje na lokalnim podacima ovog preglednika.</p>
           </div>
-          <label className="role-switch"><span>Demo uloga</span><select value={user.role} onChange={(event) => onRoleChange(event.target.value as Role)}>
-            <option value="buyer">Kupac</option>
-            <option value="seller">Prodavač</option>
-            <option value="admin">Administrator</option>
-          </select></label>
+          <div className="role-label">Uloga <strong>{labelForRole[user.role]}</strong></div>
         </div>
         <div className="dashboard-metrics">
           <article><span>{user.role === 'buyer' ? 'MOJE NARUDŽBE' : 'NARUDŽBE'}</span><strong>{orders.length}</strong><small>{user.role === 'seller' ? 'Samo stavke iz tvojih narudžbi' : 'Ukupan broj u demo profilu'}</small></article>

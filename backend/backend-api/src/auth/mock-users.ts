@@ -1,4 +1,13 @@
-export const mockUsers = [
+type MockUserRole = 'buyer' | 'seller' | 'admin';
+
+export const mockUsers: ReadonlyArray<{
+  id: number;
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  role: MockUserRole;
+}> = [
   {
     id: 1,
     email: 'kupac@marketlink.test',
