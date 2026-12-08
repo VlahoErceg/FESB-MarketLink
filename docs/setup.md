@@ -155,7 +155,7 @@ All commands run from the project root.
 
 | What | Command |
 |---|---|
-| Install all dependencies | `pnpm install` |
+| Install all dependencies | `corepack pnpm install` |
 | Add a package to the backend | `pnpm add <pkg> --filter backend-api` |
 | Add a dev package to the backend | `pnpm add -D <pkg> --filter backend-api` |
 | Add a package to the frontend | `pnpm add <pkg> --filter marketlink-web` |
