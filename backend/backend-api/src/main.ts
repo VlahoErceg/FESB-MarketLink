@@ -1,11 +1,13 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { AppModule, ObserveInstrument } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
+import { EnvironmentVariables, isObserveEnabled } from './config/env.validation';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
-    instrument: ObserveInstrument,
+    instrument: isObserveEnabled() ? ObserveInstrument : undefined,
   });
 
   app.useGlobalPipes(
@@ -26,7 +28,8 @@ async function bootstrap() {
 
   SwaggerModule.setup('api', app, document);
 
-  await app.listen(process.env.PORT ?? 3000);
+  const configService = app.get<ConfigService<EnvironmentVariables, true>>(ConfigService);
+  await app.listen(configService.get('PORT', { infer: true }));
 }
 
 bootstrap();
