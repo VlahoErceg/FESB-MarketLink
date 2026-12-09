@@ -14,7 +14,6 @@ async function bootstrap() {
       transform: true,
     }),
   );
-
   const config = new DocumentBuilder()
     .setTitle('MarketLink API')
     .setDescription('MarketLink REST API documentation')
