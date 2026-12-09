@@ -1,5 +1,5 @@
 export class CreateTicketDto {
   subject: string;
-  message: string;
+  description: string;
   orderId?: number;
 }

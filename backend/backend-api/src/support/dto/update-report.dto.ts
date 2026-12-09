@@ -1,7 +1,7 @@
 import { IsIn, IsOptional, IsString } from 'class-validator';
 
 export class UpdateReportDto {
-  @IsIn(['resolved', 'dismissed'])
+  @IsIn(['PENDING', 'UNDER_REVIEW', 'ACCEPTED', 'REJECTED' ])
   status: string;
 
   @IsString()

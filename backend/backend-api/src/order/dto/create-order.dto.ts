@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsNumber } from 'class-validator';
+import { IsIn, IsOptional, IsNumber, IsString, IsNotEmpty } from 'class-validator';
 
 export class CreateOrderDto {
   @IsIn(['cart', 'auction'])
@@ -7,4 +7,8 @@ export class CreateOrderDto {
   @IsNumber()
   @IsOptional()
   auctionId?: number;
+
+  @IsString()
+  @IsNotEmpty()
+  shippingAddress: string;
 }

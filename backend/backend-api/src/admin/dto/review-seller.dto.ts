@@ -1,7 +1,7 @@
 import { IsIn, IsOptional, IsString } from 'class-validator';
 
 export class ReviewSellerDto {
-  @IsIn(['approved', 'rejected'])
+  @IsIn(['APPROVED', 'REJECTED'])
   status: string;
 
   @IsString()

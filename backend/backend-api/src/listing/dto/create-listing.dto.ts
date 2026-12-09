@@ -11,6 +11,7 @@ export class CreateListingDto {
   @IsIn(['FIXED_PRICE', 'AUCTION'])
   saleType: string;
 
+  // Auction products don't have a product price; they use the auction's starting price.
   @IsNumber()
   @Min(0)
   @IsOptional()
@@ -26,7 +27,7 @@ export class CreateListingDto {
   @IsString()
   location: string;
 
-  @IsOptional()
   @IsString()
-  imageUrl?: string;
+  @IsNotEmpty()
+  imageUrl: string;
 }
