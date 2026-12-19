@@ -114,7 +114,7 @@ Then adjust the values for your machine. Never commit `.env` or put real secrets
 |---|---|---|---|
 | `NODE_ENV` | No | `development` | One of `development`, `production`, `test` |
 | `PORT` | No | `3000` | Port the backend listens on (1–65535) |
-| `DATABASE_URL` | No (for now) | — | PostgreSQL connection string, e.g. `postgresql://postgres:postgres@localhost:5432/marketlink` |
+| `DATABASE_URL` | Yes outside tests | — | PostgreSQL connection string, e.g. `postgresql://postgres:postgres@localhost:5432/marketlink` |
 | `FRONTEND_URL` | No | — | URL of the frontend, e.g. `http://localhost:5173` |
 | `OBSERVE_APP_KEY` | No | — | NestJS Observe app key. Observe is enabled only when both keys are set |
 | `OBSERVE_APP_SECRET` | No | — | NestJS Observe app secret |

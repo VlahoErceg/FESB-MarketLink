@@ -23,7 +23,7 @@
 
 ## PostgreSQL connection
 
-The API connects to PostgreSQL through TypeORM at startup. From `backend/backend-api`, copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` and `DB_DATABASE` for your local PostgreSQL instance. The real `.env` file is ignored by Git.
+The API connects to PostgreSQL through TypeORM at startup. From `backend/backend-api`, copy `.env.example` to `.env` and set `DATABASE_URL` for your local PostgreSQL instance. The example uses PostgreSQL's default port, `5432`. The real `.env` file is ignored by Git.
 
 Start the API from the monorepo root with:
 
