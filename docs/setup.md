@@ -68,6 +68,9 @@ cd FESB-MarketLink
 # Install all workspace dependencies (backend, frontend)
 corepack pnpm install
 
+# Create your local env file (see "Environment Variables" below)
+cp backend/backend-api/.env.example backend/backend-api/.env
+
 # Start the backend dev server
 corepack pnpm dev
 
@@ -92,6 +95,38 @@ Expected response:
 }
 
 ```
+
+# Environment Variables
+
+The backend reads its configuration from `backend/backend-api/.env`. This file is git-ignored, so every developer creates their own copy from the committed template:
+
+```bash
+# macOS / Linux / Git Bash
+cp backend/backend-api/.env.example backend/backend-api/.env
+
+# PowerShell
+Copy-Item backend/backend-api/.env.example backend/backend-api/.env
+```
+
+Then adjust the values for your machine. Never commit `.env` or put real secrets in `.env.example`.
+
+| Variable | Required | Default | Description |
+|---|---|---|---|
+| `NODE_ENV` | No | `development` | One of `development`, `production`, `test` |
+| `PORT` | No | `3000` | Port the backend listens on (1–65535) |
+| `DATABASE_URL` | No (for now) | — | PostgreSQL connection string, e.g. `postgresql://postgres:postgres@localhost:5432/marketlink` |
+| `FRONTEND_URL` | No | — | URL of the frontend, e.g. `http://localhost:5173` |
+| `OBSERVE_APP_KEY` | No | — | NestJS Observe app key. Observe is enabled only when both keys are set |
+| `OBSERVE_APP_SECRET` | No | — | NestJS Observe app secret |
+
+The variables are validated on startup. If a value is invalid (for example `PORT=abc`), the backend refuses to start and prints which variable is wrong:
+
+```bash
+Error: Invalid environment variables:
+  - PORT: PORT must not be greater than 65535, PORT must not be less than 1, PORT must be an integer number
+```
+
+When adding a new variable, add it to `src/config/env.validation.ts` and to `.env.example`, and document it in this table.
 
 # Useful Commands
 All commands run from the project root.
