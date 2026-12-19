@@ -4,6 +4,22 @@ Base URL: `http://localhost:3000`
 
 All endpoints return JSON. Authentication endpoints are public; user and store endpoints require a valid token (coming soon).
 
+## Error Responses
+
+The backend uses a shared error response for HTTP errors and request validation failures:
+
+```json
+{
+  "statusCode": 400,
+  "timestamp": "2026-12-08T10:00:00.000Z",
+  "path": "/auth/register",
+  "message": ["email must be an email", "password must be longer than or equal to 6 characters"],
+  "error": "Bad Request"
+}
+```
+
+`message` may be a string or an array of validation messages. Unexpected server errors return a generic `500` message so internal exception details are not exposed.
+
 ---
 
 ## Authentication
