@@ -185,17 +185,17 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.products
 (product_id, seller_id, category_id, name, description, sale_type, price, stock_quantity, unit, location, image_url, status, created_at, updated_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910002, 910003, 'Dalmatinski med 900 g', 'Livadski med lokalnog proizvođača, pakiranje 900 g.', 'FIXED_PRICE', 9.50, 27, 'tegla', 'Sinj', 'https://placehold.co/800x600/png?text=Dalmatinski+med', 'active', CURRENT_TIMESTAMP - INTERVAL '60 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
-(910002, 910003, 910005, 'Ekstra djevičansko maslinovo ulje 1 L', 'Hladno prešano maslinovo ulje iz Dalmacije.', 'FIXED_PRICE', 18.00, 19, 'boca', 'Omiš', 'https://placehold.co/800x600/png?text=Maslinovo+ulje', 'active', CURRENT_TIMESTAMP - INTERVAL '55 days', CURRENT_TIMESTAMP - INTERVAL '3 days'),
-(910003, 910002, 910002, 'Suhe smokve 500 g', 'Prirodno sušene dalmatinske smokve, bez dodanog šećera.', 'FIXED_PRICE', 7.50, 44, 'pakiranje', 'Sinj', 'https://placehold.co/800x600/png?text=Suhe+smokve', 'active', CURRENT_TIMESTAMP - INTERVAL '50 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
-(910004, 910003, 910004, 'Ručno izrađena daska od oraha', 'Jedinstvena kuhinjska daska od masivnog oraha, aukcijska prodaja jednog komada.', 'AUCTION', NULL, 1, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Drvena+daska', 'active', CURRENT_TIMESTAMP - INTERVAL '20 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
-(910005, 910002, 910003, 'Poklon paket sira i meda', 'Poklon paket lokalnog sira i meda, jedan raspoloživ primjerak na aukciji.', 'AUCTION', NULL, 1, 'paket', 'Sinj', 'https://placehold.co/800x600/png?text=Sir+i+med', 'active', CURRENT_TIMESTAMP - INTERVAL '18 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
-(910006, 910003, 910002, 'Domaći krumpir', 'Domaći krumpir iz lokalnog uzgoja.', 'FIXED_PRICE', 1.80, 115, 'kg', 'Trilj', 'https://placehold.co/800x600/png?text=Krumpir', 'active', CURRENT_TIMESTAMP - INTERVAL '40 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
-(910007, 910002, 910004, 'Ručno tkana vunena torba', 'Ručno tkana torba, unikatni primjerak ponuđen na aukciji.', 'AUCTION', NULL, 1, 'komad', 'Sinj', 'https://placehold.co/800x600/png?text=Vunena+torba', 'active', CURRENT_TIMESTAMP - INTERVAL '15 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
-(910008, 910003, 910004, 'Sapun s lavandom', 'Mali ručno izrađeni sapun s mirisom lavande.', 'FIXED_PRICE', 4.00, 80, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Sapun+lavanda', 'active', CURRENT_TIMESTAMP - INTERVAL '35 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
-(910009, 910002, 910003, 'Domaća jaja, 10 komada', 'Svježa jaja iz slobodnog uzgoja.', 'FIXED_PRICE', 4.50, 34, 'pakiranje', 'Sinj', 'https://placehold.co/800x600/png?text=Domaća+jaja', 'active', CURRENT_TIMESTAMP - INTERVAL '25 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
-(910010, 910003, 910004, 'Bakrena posuda', 'Dekorativna bakrena posuda, jedan komad na aukciji.', 'AUCTION', NULL, 1, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Bakrena+posuda', 'active', CURRENT_TIMESTAMP - INTERVAL '14 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
-(910011, 910002, 910004, 'Keramička zdjela', 'Ručno oblikovana keramička zdjela, aukcijska prodaja jednog komada.', 'AUCTION', NULL, 1, 'komad', 'Sinj', 'https://placehold.co/800x600/png?text=Keramička+zdjela', 'active', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '1 day')
+(910001, 910002, 910003, 'Dalmatinski med 900 g', 'Livadski med lokalnog proizvođača, pakiranje 900 g.', 'FIXED_PRICE', 9.50, 27, 'tegla', 'Sinj', 'https://placehold.co/800x600/png?text=Dalmatinski+med', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '60 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+(910002, 910003, 910005, 'Ekstra djevičansko maslinovo ulje 1 L', 'Hladno prešano maslinovo ulje iz Dalmacije.', 'FIXED_PRICE', 18.00, 19, 'boca', 'Omiš', 'https://placehold.co/800x600/png?text=Maslinovo+ulje', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '55 days', CURRENT_TIMESTAMP - INTERVAL '3 days'),
+(910003, 910002, 910002, 'Suhe smokve 500 g', 'Prirodno sušene dalmatinske smokve, bez dodanog šećera.', 'FIXED_PRICE', 7.50, 44, 'pakiranje', 'Sinj', 'https://placehold.co/800x600/png?text=Suhe+smokve', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '50 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+(910004, 910003, 910004, 'Ručno izrađena daska od oraha', 'Jedinstvena kuhinjska daska od masivnog oraha, aukcijska prodaja jednog komada.', 'AUCTION', NULL, 1, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Drvena+daska', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '20 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910005, 910002, 910003, 'Poklon paket sira i meda', 'Poklon paket lokalnog sira i meda, jedan raspoloživ primjerak na aukciji.', 'AUCTION', NULL, 1, 'paket', 'Sinj', 'https://placehold.co/800x600/png?text=Sir+i+med', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '18 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910006, 910003, 910002, 'Domaći krumpir', 'Domaći krumpir iz lokalnog uzgoja.', 'FIXED_PRICE', 1.80, 115, 'kg', 'Trilj', 'https://placehold.co/800x600/png?text=Krumpir', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '40 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+(910007, 910002, 910004, 'Ručno tkana vunena torba', 'Ručno tkana torba, unikatni primjerak ponuđen na aukciji.', 'AUCTION', NULL, 1, 'komad', 'Sinj', 'https://placehold.co/800x600/png?text=Vunena+torba', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '15 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910008, 910003, 910004, 'Sapun s lavandom', 'Mali ručno izrađeni sapun s mirisom lavande.', 'FIXED_PRICE', 4.00, 80, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Sapun+lavanda', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '35 days', CURRENT_TIMESTAMP - INTERVAL '2 days'),
+(910009, 910002, 910003, 'Domaća jaja, 10 komada', 'Svježa jaja iz slobodnog uzgoja.', 'FIXED_PRICE', 4.50, 34, 'pakiranje', 'Sinj', 'https://placehold.co/800x600/png?text=Domaća+jaja', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '25 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910010, 910003, 910004, 'Bakrena posuda', 'Dekorativna bakrena posuda, jedan komad na aukciji.', 'AUCTION', NULL, 1, 'komad', 'Omiš', 'https://placehold.co/800x600/png?text=Bakrena+posuda', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '14 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910011, 910002, 910004, 'Keramička zdjela', 'Ručno oblikovana keramička zdjela, aukcijska prodaja jednog komada.', 'AUCTION', NULL, 1, 'komad', 'Sinj', 'https://placehold.co/800x600/png?text=Keramička+zdjela', 'ACTIVE', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '1 day')
 ON CONFLICT DO NOTHING;
 
 -- 6. Auctions: active, ended with a live winner offer, scheduled, ended without bids, cancelled
@@ -262,12 +262,12 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.order_items
 (order_item_id, seller_order_id, product_id, quantity, unit_price, subtotal, status)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910001, 910001, 2, 9.50, 19.00, 'delivered'),
-(910002, 910001, 910003, 1, 7.50, 7.50, 'delivered'),
-(910003, 910002, 910002, 1, 18.00, 18.00, 'processing'),
-(910004, 910002, 910006, 5, 1.80, 9.00, 'processing'),
-(910005, 910003, 910009, 1, 4.50, 4.50, 'processing'),
-(910006, 910004, 910005, 1, 50.00, 50.00, 'pending')
+(910001, 910001, 910001, 2, 9.50, 19.00, 'DELIVERED'),
+(910002, 910001, 910003, 1, 7.50, 7.50, 'DELIVERED'),
+(910003, 910002, 910002, 1, 18.00, 18.00, 'PROCESSING'),
+(910004, 910002, 910006, 5, 1.80, 9.00, 'PROCESSING'),
+(910005, 910003, 910009, 1, 4.50, 4.50, 'PROCESSING'),
+(910006, 910004, 910005, 1, 50.00, 50.00, 'PENDING')
 ON CONFLICT DO NOTHING;
 
 -- 12. Auction winner: the ER relationship requires one unique order for each winner record
@@ -290,27 +290,27 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.stock_reservations
 (reservation_id, order_item_id, quantity, status, reserved_at, expires_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910001, 2, 'confirmed', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '12 days' + INTERVAL '15 minutes'),
-(910002, 910002, 1, 'confirmed', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '12 days' + INTERVAL '15 minutes'),
-(910003, 910003, 1, 'confirmed', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
-(910004, 910004, 5, 'confirmed', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
-(910005, 910005, 1, 'confirmed', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
-(910006, 910006, 1, 'reserved', CURRENT_TIMESTAMP - INTERVAL '10 minutes', CURRENT_TIMESTAMP + INTERVAL '5 minutes')
+(910001, 910001, 2, 'CONFIRMED', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '12 days' + INTERVAL '15 minutes'),
+(910002, 910002, 1, 'CONFIRMED', CURRENT_TIMESTAMP - INTERVAL '12 days', CURRENT_TIMESTAMP - INTERVAL '12 days' + INTERVAL '15 minutes'),
+(910003, 910003, 1, 'CONFIRMED', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
+(910004, 910004, 5, 'CONFIRMED', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
+(910005, 910005, 1, 'CONFIRMED', CURRENT_TIMESTAMP - INTERVAL '3 days', CURRENT_TIMESTAMP - INTERVAL '3 days' + INTERVAL '15 minutes'),
+(910006, 910006, 1, 'RESERVED', CURRENT_TIMESTAMP - INTERVAL '10 minutes', CURRENT_TIMESTAMP + INTERVAL '5 minutes')
 ON CONFLICT DO NOTHING;
 
 -- 15. Shipments for delivered order items
 INSERT INTO public.shipments
 (shipment_id, order_item_id, shipping_address, status, shipped_at, delivered_at, created_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910001, 'Ulica Domovinskog rata 12, 21230 Sinj', 'delivered', CURRENT_TIMESTAMP - INTERVAL '11 days', CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '12 days'),
-(910002, 910002, 'Ulica Domovinskog rata 12, 21230 Sinj', 'delivered', CURRENT_TIMESTAMP - INTERVAL '11 days', CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '12 days')
+(910001, 910001, 'Ulica Domovinskog rata 12, 21230 Sinj', 'DELIVERED', CURRENT_TIMESTAMP - INTERVAL '11 days', CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '12 days'),
+(910002, 910002, 'Ulica Domovinskog rata 12, 21230 Sinj', 'DELIVERED', CURRENT_TIMESTAMP - INTERVAL '11 days', CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '12 days')
 ON CONFLICT DO NOTHING;
 
 -- 16. Return request within 14 days of delivery
 INSERT INTO public.returns
 (return_id, order_item_id, quantity, status, requested_at, seller_received_at, refunded_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910002, 1, 'REQUESTED', CURRENT_TIMESTAMP - INTERVAL '8 days', NULL, NULL)
+(910001, 910002, 1, 'PENDING', CURRENT_TIMESTAMP - INTERVAL '8 days', NULL, NULL)
 ON CONFLICT DO NOTHING;
 
 -- 17. Review for a delivered order item
@@ -339,14 +339,14 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.support_tickets
 (ticket_id, user_id, assigned_to, subject, description, status, created_at, updated_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910007, 910001, 'Upit o dostavi narudžbe', 'Kupac želi provjeriti očekivani rok dostave narudžbe. Testni zahtjev za prikaz administratorskog sučelja.', 'open', CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '12 hours')
+(910001, 910007, 910001, 'Upit o dostavi narudžbe', 'Kupac želi provjeriti očekivani rok dostave narudžbe. Testni zahtjev za prikaz administratorskog sučelja.', 'OPEN', CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP - INTERVAL '12 hours')
 ON CONFLICT DO NOTHING;
 
 -- 21. Product report (exactly one target: product_id; review_id is NULL)
 INSERT INTO public.reports
 (report_id, reported_by, product_id, review_id, reason, status, created_at)
 OVERRIDING SYSTEM VALUE VALUES
-(910001, 910007, 910004, NULL, 'Testna prijava: potrebno je dopuniti opis dimenzija proizvoda.', 'pending', CURRENT_TIMESTAMP - INTERVAL '6 hours')
+(910001, 910007, 910004, NULL, 'Testna prijava: potrebno je dopuniti opis dimenzija proizvoda.', 'PENDING', CURRENT_TIMESTAMP - INTERVAL '6 hours')
 ON CONFLICT DO NOTHING;
 
 -- Advance identity sequences beyond the explicit seed IDs without moving an already higher sequence backwards.

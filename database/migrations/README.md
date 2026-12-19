@@ -16,6 +16,6 @@ The current local `marketLink` database already has the schema and development d
 
 ## Schema source
 
-The SQL captures the physical schema used by the development database and the seed data in PR #33. The detailed proposal in [`../README.md`](../README.md) and the ER model in [`../ER-DIAGRAM.md`](../ER-DIAGRAM.md) have known differences from that physical schema, including account fields, order and shipment columns, nullable fields, and some status constraints. Keep this migration aligned with the actual seed target; reconcile the model and documentation in a separate schema update before changing the baseline.
+The SQL captures the physical schema used by the development database and the seed data in PR #33. The detailed proposal in [`../README.md`](../README.md) and the ER model in [`../ER-DIAGRAM.md`](../ER-DIAGRAM.md) have known differences from that physical schema, including account fields and order and shipment columns. Keep this migration aligned with the actual seed target; reconcile the model and documentation in a separate schema update before changing the baseline.
 
 Never edit an already applied migration. Add a new, numbered SQL file for future schema changes.
