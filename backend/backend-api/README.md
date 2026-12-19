@@ -33,6 +33,8 @@ pnpm --filter backend-api dev
 
 The server validates the connection settings before connecting. TypeORM schema synchronization is disabled, so starting the API will not create or alter tables. Test runs skip the database module, which keeps the current unit and e2e tests independent of a running PostgreSQL server.
 
+Before using database-backed registration, apply the schema and load the canonical role rows, including `buyer`. See the [migration instructions](../../database/migrations/README.md) and the [development seed](../../database/seeds/development_seed.sql). The seed is for development and testing only.
+
 ## Description
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
