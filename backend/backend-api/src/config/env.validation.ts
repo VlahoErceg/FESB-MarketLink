@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, IsUrl, Max, Min, validateSync } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUrl, Max, Min, ValidateIf, validateSync } from 'class-validator';
 
 export enum NodeEnv {
   Development = 'development',
@@ -16,7 +16,7 @@ export class EnvironmentVariables {
   @Max(65535)
   PORT: number = 3000;
 
-  @IsOptional()
+  @ValidateIf((variables: EnvironmentVariables) => variables.NODE_ENV !== NodeEnv.Test)
   @IsUrl({ protocols: ['postgres', 'postgresql'], require_protocol: true, require_tld: false })
   DATABASE_URL?: string;
 
