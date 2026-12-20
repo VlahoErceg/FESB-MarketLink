@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Order, Review, User } from '../types'
 import { orderStatus } from '../utils/orders'
@@ -51,7 +52,7 @@ export function OrdersPage({ user, orders, now, reviewDrafts, setReviewDrafts, o
         </div>
       ) : (
         <div className="empty-panel">
-          <span>📦</span>
+          <span><Art glyph="📦" /></span>
           <h2>Još nema narudžbi</h2>
           <p>Nakon kupnje ovdje ćeš pratiti stanje narudžbe i dostave.</p>
           <button className="button-primary" onClick={onBack}>Otvori tržnicu <span>↗</span></button>

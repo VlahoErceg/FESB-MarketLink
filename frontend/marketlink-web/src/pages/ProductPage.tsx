@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import type { Product } from '../types'
 
 export function ProductPage({ product, onBack, onAddToCart }: { product: Product; onBack: () => void; onAddToCart: (product: Product) => void }) {
@@ -5,7 +6,7 @@ export function ProductPage({ product, onBack, onAddToCart }: { product: Product
     <main className="app-page item-detail-page">
       <button className="subtle-action" onClick={onBack}>← Natrag na tržnicu</button>
       <div className="item-detail-layout">
-        <div className={`item-detail-image ${product.tone}`}><span>{product.image}</span><small>{product.condition}</small></div>
+        <div className={`item-detail-image ${product.tone}`}><span><Art glyph={product.image} /></span><small>{product.condition}</small></div>
         <article className="item-detail-content">
           <div className="eyebrow">{product.category} · ARTIKL #{product.id}</div>
           <h1>{product.name}</h1>

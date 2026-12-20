@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import type { CartEntry } from '../types'
 
 type CartPageProps = {
@@ -21,7 +22,7 @@ export function CartPage({ cartItems, cartCount, cartTotal, onBack, onUpdateQuan
           <section className="cart-lines">
             {cartItems.map(({ line, product }) => (
               <article className="cart-line" key={product.id}>
-                <div className={`cart-line-art ${product.tone}`}>{product.image}</div>
+                <div className={`cart-line-art ${product.tone}`}><Art glyph={product.image} /></div>
                 <div className="cart-line-info">
                   <small>{product.seller} · {product.city}</small>
                   <h3>{product.name}</h3>
@@ -48,7 +49,7 @@ export function CartPage({ cartItems, cartCount, cartTotal, onBack, onUpdateQuan
         </div>
       ) : (
         <div className="empty-panel">
-          <span>🧺</span>
+          <span><Art glyph="🧺" /></span>
           <h2>Košarica je prazna</h2>
           <p>Pronađi nešto posebno na tržnici.</p>
           <button className="button-primary" onClick={onBack}>Istraži proizvode <span>↗</span></button>

@@ -1,3 +1,4 @@
+import { Art } from './Art'
 import type { Product } from '../types'
 
 type ProductCardProps = {
@@ -12,7 +13,7 @@ export function ProductCard({ product, saved, onOpen, onToggleSaved, onAddToCart
   return (
     <article className="product-card">
       <button className={`product-image ${product.tone}`} onClick={() => onOpen(product.id)} aria-label={`Pogledaj ${product.name}`}>
-        <span className="product-emoji">{product.image}</span>
+        <span className="product-emoji"><Art glyph={product.image} /></span>
         <span className="product-category-chip">{product.category}</span>
         <span className="product-condition-chip">{product.condition}</span>
       </button>

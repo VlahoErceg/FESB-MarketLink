@@ -1,0 +1,19 @@
+Ovdje mozes staviti fotografije proizvoda (JPG). Ako fotografija postoji, stranica je prikazuje
+umjesto crteza. Ako ne postoji, ostaje crtez. Ne treba mijenjati kod.
+
+Tocna imena datoteka (po vrsti artikla):
+  slusalice.jpg   (slusalice)
+  fotelj.jpg      (fotelj / stolica)
+  torba.jpg       (torba)
+  knjige.jpg      (hrpa knjiga)
+  fotoaparat.jpg  (fotoaparat)
+  vaza.jpg        (vaza / keramika)
+  tenisice.jpg    (tenisice)
+  reket.jpg       (teniski reket)
+  knjiga.jpg      (otvorena knjiga / prvo izdanje)
+  polaroid.jpg    (polaroid fotoaparat)
+  bicikl.jpg      (bicikl)
+  lampa.jpg       (lampa)
+
+Savjeti: uspravne ili kvadratne fotografije, oko 1000 px sirine, svijetla ili neutralna pozadina.
+Koristi vlastite fotografije ili besplatne (npr. Unsplash, Pexels) i provjeri licencu.
