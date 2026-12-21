@@ -30,6 +30,19 @@ export function CheckoutModal({ cartItems, cartTotal, paymentOutcome, paymentMes
         </div>
         <div className="checkout-total"><span>Ukupno</span><strong>€{cartTotal.toFixed(2)}</strong></div>
         <form className="app-form" onSubmit={onSubmit}>
+          <label>
+            Adresa dostave
+            <input
+              name="shippingAddress"
+              type="text"
+              autoComplete="street-address"
+              required
+              minLength={5}
+              maxLength={500}
+              disabled={paymentProcessing}
+              placeholder="Ulica i kućni broj, grad"
+            />
+          </label>
           <label>Scenarij plaćanja za demonstraciju<select value={paymentOutcome} onChange={(event) => onPaymentOutcomeChange(event.target.value as PaymentOutcome)} disabled={paymentProcessing}>
             <option value="success">Uspješno</option>
             <option value="declined">Odbijeno</option>

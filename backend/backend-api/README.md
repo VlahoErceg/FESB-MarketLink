@@ -57,8 +57,11 @@ Available authentication endpoints:
 - `GET /categories` returns database-backed categories.
 - `GET /listings` returns active fixed-price listings.
 - `GET /listings/manage` returns all fixed-price listings managed by the authenticated seller or administrator.
+- `GET /cart`, `PUT /cart` and `POST /cart/merge` manage an account-specific cart.
+- `GET /orders`, `POST /orders/checkout` and `POST /orders/:id/cancel` return or update persisted orders. Checkout requires `shippingAddress` and a UUID `idempotencyKey`.
+- `GET /notifications`, `POST /notifications`, `PATCH /notifications/read-all` and `PATCH /notifications/:id/read` manage account-specific notifications and read state.
 
-Use the token as `Authorization: Bearer <token>` for protected endpoints. The API also documents its endpoints at `/api` (Swagger). Listing writes require the seller or administrator role; category writes require the administrator role.
+Use the token as `Authorization: Bearer <token>` for protected endpoints. The API also documents its endpoints at `/api` (Swagger). Listing writes require the seller or administrator role; checkout requires the buyer role, while category writes require the administrator role.
 
 Registering creates a buyer account. Demo credentials are inserted by `database/seeds/development_seed.sql` and are available only in the development database. Passwords continue to use Node.js `scrypt`; the database stores a SHA-256 hash of each opaque Bearer token, and sessions remain valid until logout. Sessions and listings survive API restarts. Apply migrations `001` and `002` before starting the API, then run the development seed; see [`database/migrations/README.md`](../../database/migrations/README.md). Unit tests use in-memory repositories. Sellers can update or remove only their own listings; administrators can manage all listings.
 

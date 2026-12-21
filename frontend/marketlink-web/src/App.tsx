@@ -17,7 +17,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ProductPage } from './pages/ProductPage'
 import { ShopPage } from './pages/ShopPage'
-import type { AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, Review, User } from './types'
+import type { AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, ProductUpdateInput, Review, User } from './types'
 import {
   clearAccessToken,
   getAccessToken,
@@ -36,6 +36,19 @@ import {
   updateListing,
   type ApiListing,
 } from './listings-api'
+import {
+  cancelOrder as cancelApiOrder,
+  checkout as checkoutApi,
+  createNotification,
+  getCart,
+  getNotifications,
+  getOrders,
+  mergeCart,
+  markAllNotificationsRead,
+  saveCart,
+  type ApiNotification,
+  type ApiOrder,
+} from './commerce-api'
 import { orderStatus } from './utils/orders'
 import { labelForRole } from './utils/roles'
 import { storage } from './utils/storage'
@@ -50,6 +63,9 @@ function mapApiListing(listing: ApiListing): Product {
     category: listing.categoryName,
     price: listing.price,
     stock: listing.stockQuantity,
+    description: listing.description,
+    categoryId: listing.categoryId,
+    status: listing.status,
     sellerId: String(listing.sellerId),
     seller: listing.sellerName,
     city: listing.location,
@@ -81,16 +97,98 @@ function mapAuthUser(authUser: AuthUser): User {
   }
 }
 
+function mapApiOrder(order: ApiOrder): Order {
+  const createdAt = Date.parse(order.createdAt)
+  return {
+    id: String(order.id),
+    buyerId: String(order.buyerId),
+    buyerName: order.buyerName,
+    createdAt,
+    payment: 'success',
+    total: order.total,
+    ...(order.status === 'CANCELLED' && { cancelledAt: createdAt }),
+    items: order.items.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      category: item.category,
+      price: item.price,
+      quantity: item.quantity,
+      sellerId: String(item.sellerId),
+      seller: item.seller,
+    })),
+  }
+}
+
+function mapApiNotification(notification: ApiNotification): Notice {
+  return {
+    id: String(notification.id),
+    text: notification.text,
+    createdAt: Date.parse(notification.createdAt),
+    read: notification.read,
+  }
+}
+
+function mapProfileOrders(apiOrders: ApiOrder[], user: User): Order[] {
+  const savedReviews = storage.read<Record<string, Review>>(
+    `reviews-${user.id}`,
+    {},
+  )
+  const legacyOrders = storage
+    .read<Order[]>('orders', [])
+    .filter((order) => {
+      if (user.role === 'admin') return true
+      if (user.role === 'seller') {
+        return order.items.some((item) => item.sellerId === user.id)
+      }
+      return order.buyerId === user.id
+    })
+  const ordersById = new Map<string, Order>(
+    legacyOrders.map((order): [string, Order] => [order.id, order]),
+  )
+
+  for (const apiOrder of apiOrders) {
+    const order = mapApiOrder(apiOrder)
+    const previousOrder = ordersById.get(order.id)
+    ordersById.set(order.id, {
+      ...(previousOrder ?? {}),
+      ...order,
+      ...(savedReviews[order.id] && { review: savedReviews[order.id] }),
+      ...(previousOrder?.review && !savedReviews[order.id]
+        ? { review: previousOrder.review }
+        : {}),
+    })
+  }
+
+  return [...ordersById.values()].sort(
+    (left, right) => right.createdAt - left.createdAt,
+  )
+}
+
 function App() {
   const [page, setPage] = useState<Page>('shop')
   const [products, setProducts] = useState<Product[]>([])
   const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([])
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [cart, setCart] = useState<CartLine[]>(() => storage.read('cart', []))
+  const cartRef = useRef(cart)
+  const persistedCartRef = useRef(cart)
+  const [cartOwnerId, setCartOwnerId] = useState<string | null>(null)
+  const [cartLoading, setCartLoading] = useState(() => Boolean(getAccessToken()))
+  const cartSaveQueue = useRef<Promise<void>>(Promise.resolve())
+  const profileLoadId = useRef(0)
+  const profileLoads = useRef(new Map<string, Promise<boolean>>())
+  const initializedProfileTokens = useRef(new Map<string, boolean>())
+  const noticeOwnerId = useRef<string | null>(null)
   const [favorites, setFavorites] = useState<number[]>(() => storage.read('favorites', []))
-  const [orders, setOrders] = useState<Order[]>(() => storage.read('orders', []))
-  const [notices, setNotices] = useState<Notice[]>(() => storage.read('notices', []))
+  const [orders, setOrders] = useState<Order[]>([])
+  const [notices, setNotices] = useState<Notice[]>([])
   const [user, setUser] = useState<User | null>(null)
+  const [profileDataReady, setProfileDataReady] = useState(
+    () => !getAccessToken(),
+  )
+  const pendingNoticeKeys = useRef(new Set<string>())
+  const initializeProfileRef = useRef(initializeProfile)
+  const addNoticeRef = useRef(addNotice)
   const [authOpen, setAuthOpen] = useState(false)
   const [authReturnToCheckout, setAuthReturnToCheckout] = useState(false)
   const [authMode, setAuthMode] = useState<AuthMode>('login')
@@ -106,6 +204,7 @@ function App() {
   const [paymentMessage, setPaymentMessage] = useState('')
   const [paymentProcessing, setPaymentProcessing] = useState(false)
   const paymentLock = useRef(false)
+  const paymentAttemptKey = useRef<string | null>(null)
   const stockUpdateQueues = useRef(new Map<number, Promise<void>>())
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | null>(null)
@@ -119,10 +218,7 @@ function App() {
   const [bidAuctionId, setBidAuctionId] = useState<number | null>(null)
   const [auctionBidAmount, setAuctionBidAmount] = useState('')
 
-  useEffect(() => { storage.write('cart', cart) }, [cart])
   useEffect(() => { storage.write('favorites', favorites) }, [favorites])
-  useEffect(() => { storage.write('orders', orders) }, [orders])
-  useEffect(() => { storage.write('notices', notices) }, [notices])
   useEffect(() => { storage.write('auction-bids', auctionUpdates) }, [auctionUpdates])
   useEffect(() => {
     if (!getAccessToken()) return
@@ -133,13 +229,21 @@ function App() {
         if (active) {
           const nextUser = mapAuthUser(authUser)
           setUser(nextUser)
+          void initializeProfileRef.current(nextUser, cartRef.current)
           void refreshProducts(nextUser)
         }
       })
       .catch((error: unknown) => {
         clearAccessToken()
         if (active) {
+          profileLoadId.current += 1
+          profileLoads.current.clear()
+          initializedProfileTokens.current.clear()
+          noticeOwnerId.current = null
           setUser(null)
+          setCartOwnerId(null)
+          setCartLoading(false)
+          setProfileDataReady(true)
           setToast(error instanceof Error ? `Sesija nije obnovljena: ${error.message}` : 'Sesija nije obnovljena.')
           void refreshProducts(null)
         }
@@ -183,16 +287,17 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => {
+    if (!profileDataReady || !user) return
     for (const order of orders) {
       if (order.cancelledAt) continue
       const status = orderStatus(order, now)
       const noticeId = `${order.id}-${status}`
-      if ((status === 'Poslana' || status === 'Dostavljena') && !notices.some((notice) => notice.id === noticeId)) {
+      if ((status === 'Poslana' || status === 'Dostavljena') && !notices.some((notice) => notice.text.includes(`Narudžba #${order.id}`) && notice.text.includes(status === 'Poslana' ? 'poslana' : 'dostavljena'))) {
         const title = status === 'Poslana' ? `Narudžba #${order.id} je poslana.` : `Narudžba #${order.id} je označena kao dostavljena.`
-        setNotices((current) => current.some((notice) => notice.id === noticeId) ? current : [{ id: noticeId, text: title, createdAt: Date.now(), read: false }, ...current])
+        addNoticeRef.current(title, user, noticeId)
       }
     }
-  }, [now, notices, orders])
+  }, [now, notices, orders, profileDataReady, user])
 
   const activeProducts = useMemo(() => products.filter((product) => product.active), [products])
   const categoryNames = useMemo(
@@ -249,34 +354,230 @@ function App() {
     }
   }
 
-  function addNotice(text: string) {
-    const notice: Notice = { id: `${Date.now()}-${Math.random().toString(16).slice(2)}`, text, createdAt: Date.now(), read: false }
-    setNotices((current) => [notice, ...current])
+  function setCartState(nextCart: CartLine[]) {
+    cartRef.current = nextCart
+    setCart(nextCart)
+  }
+
+  function initializeProfile(
+    profileUser: User,
+    guestCart: CartLine[],
+  ): Promise<boolean> {
+    const token = getAccessToken()
+    const requestKey = `${token ?? 'no-token'}:${profileUser.id}`
+    const completed = initializedProfileTokens.current.get(requestKey)
+    if (completed !== undefined) return Promise.resolve(completed)
+    const inProgress = profileLoads.current.get(requestKey)
+    if (inProgress) return inProgress
+
+    const request = loadProfile(profileUser, guestCart)
+    profileLoads.current.set(requestKey, request)
+    void request.then(
+      (cartReady) => {
+        if (profileLoads.current.get(requestKey) === request) {
+          profileLoads.current.delete(requestKey)
+          initializedProfileTokens.current.set(requestKey, cartReady)
+        }
+      },
+      () => {
+        if (profileLoads.current.get(requestKey) === request) {
+          profileLoads.current.delete(requestKey)
+        }
+      },
+    )
+    return request
+  }
+
+  async function loadProfile(
+    profileUser: User,
+    guestCart: CartLine[],
+  ): Promise<boolean> {
+    const requestId = ++profileLoadId.current
+    noticeOwnerId.current = profileUser.id
+    setCartLoading(true)
+    setCartOwnerId(null)
+    setProfileDataReady(false)
+    setOrders([])
+    setNotices([])
+    let cartReady = false
+
+    try {
+      const mergedCart = await mergeCart(guestCart)
+      if (profileLoadId.current !== requestId) return false
+      setCartState(mergedCart.items)
+      persistedCartRef.current = mergedCart.items
+      setCartOwnerId(profileUser.id)
+      storage.write('cart', [])
+      cartReady = true
+      if (mergedCart.omittedProductIds.length) {
+        setToast(
+          'Košarica je spojena; neke količine prilagođene su trenutačnoj zalihi.',
+        )
+      }
+    } catch (error) {
+      if (profileLoadId.current !== requestId) return false
+      setToast(
+        error instanceof Error
+          ? `Košarica nije učitana: ${error.message}`
+          : 'Košarica nije učitana.',
+      )
+    }
+
+    try {
+      const apiOrders = await getOrders()
+      if (profileLoadId.current !== requestId) return false
+      setOrders(mapProfileOrders(apiOrders, profileUser))
+    } catch (error) {
+      if (profileLoadId.current !== requestId) return false
+      setOrders([])
+      setToast(
+        error instanceof Error
+          ? `Narudžbe nisu učitane: ${error.message}`
+          : 'Narudžbe nisu učitane.',
+      )
+    }
+
+    try {
+      const apiNotifications = await getNotifications()
+      if (profileLoadId.current !== requestId) return false
+      setNotices(apiNotifications.map(mapApiNotification))
+    } catch (error) {
+      if (profileLoadId.current !== requestId) return false
+      setNotices([])
+      setToast(
+        error instanceof Error
+          ? `Obavijesti nisu učitane: ${error.message}`
+          : 'Obavijesti nisu učitane.',
+      )
+    }
+
+    setProfileDataReady(true)
+    setCartLoading(false)
+    return cartReady
+  }
+
+  function commitCart(nextCart: CartLine[]) {
+    if (cartLoading) {
+      setToast('Pričekaj da se košarica učita.')
+      return
+    }
+    if (!user) {
+      setCartState(nextCart)
+      persistedCartRef.current = nextCart
+      storage.write('cart', nextCart)
+      return
+    }
+    if (cartOwnerId !== user.id) {
+      setToast('Košarica računa još se učitava. Pokušaj ponovno.')
+      return
+    }
+
+    setCartState(nextCart)
+    const save = cartSaveQueue.current.then(() => saveCart(nextCart))
+    cartSaveQueue.current = save.then(
+      () => undefined,
+      () => undefined,
+    )
+    void save
+      .then((savedCart) => {
+        persistedCartRef.current = savedCart
+        if (cartRef.current === nextCart) setCartState(savedCart)
+      })
+      .catch((error: unknown) => {
+        if (cartRef.current === nextCart) {
+          setCartState(persistedCartRef.current)
+        }
+        setToast(
+          error instanceof Error
+            ? `Košarica nije spremljena: ${error.message}`
+            : 'Košarica nije spremljena.',
+        )
+      })
+  }
+
+  function addNotice(
+    text: string,
+    targetUser: User | null = user,
+    dedupeKey?: string,
+  ) {
+    if (!targetUser || noticeOwnerId.current !== targetUser.id) return
+    const requestKey = `${targetUser.id}:${dedupeKey ?? `${Date.now()}-${Math.random()}`}`
+    if (
+      pendingNoticeKeys.current.has(requestKey) ||
+      (dedupeKey && notices.some((notice) => notice.text === text))
+    ) {
+      return
+    }
+    pendingNoticeKeys.current.add(requestKey)
+    void createNotification(text)
+      .then((notification) => {
+        if (noticeOwnerId.current !== targetUser.id) return
+        const notice = mapApiNotification(notification)
+        setNotices((current) =>
+          current.some((item) => item.id === notice.id)
+            ? current
+            : [notice, ...current],
+        )
+      })
+      .catch((error: unknown) => {
+        if (noticeOwnerId.current !== targetUser.id) return
+        setToast(
+          error instanceof Error
+            ? `Obavijest nije spremljena: ${error.message}`
+            : 'Obavijest nije spremljena.',
+        )
+      })
+      .finally(() => pendingNoticeKeys.current.delete(requestKey))
   }
 
   function addToCart(product: Product) {
-    if (product.stock < 1) { setToast('Artikl trenutačno nije dostupan.'); return }
-    const existing = cart.find((line) => line.productId === product.id)
-    if (existing && existing.quantity >= product.stock) { setToast('U košarici je već sva dostupna zaliha.'); return }
-    setCart((current) => {
-      const line = current.find((entry) => entry.productId === product.id)
-      return line ? current.map((entry) => entry.productId === product.id ? { ...entry, quantity: entry.quantity + 1 } : entry) : [...current, { productId: product.id, quantity: 1 }]
-    })
+    if (product.stock < 1) {
+      setToast('Artikl trenutačno nije dostupan.')
+      return
+    }
+    const currentCart = cartRef.current
+    const existing = currentCart.find((line) => line.productId === product.id)
+    if (existing && existing.quantity >= product.stock) {
+      setToast('U košarici je već sva dostupna zaliha.')
+      return
+    }
+    const nextCart = existing
+      ? currentCart.map((line) =>
+          line.productId === product.id
+            ? { ...line, quantity: line.quantity + 1 }
+            : line,
+        )
+      : [...currentCart, { productId: product.id, quantity: 1 }]
+    commitCart(nextCart)
     setToast(`${product.name} dodan je u košaricu.`)
   }
 
   function updateQuantity(productId: number, quantity: number) {
     const product = products.find((item) => item.id === productId)
     if (!product) return
-    if (quantity < 1) { setCart((current) => current.filter((line) => line.productId !== productId)); return }
-    if (quantity > product.stock) { setToast(`Dostupno je još ${product.stock} kom.`); return }
-    setCart((current) => current.map((line) => line.productId === productId ? { ...line, quantity } : line))
+    const currentCart = cartRef.current
+    if (quantity < 1) {
+      commitCart(
+        currentCart.filter((line) => line.productId !== productId),
+      )
+      return
+    }
+    if (quantity > product.stock) {
+      setToast(`Dostupno je još ${product.stock} kom.`)
+      return
+    }
+    commitCart(
+      currentCart.map((line) =>
+        line.productId === productId ? { ...line, quantity } : line,
+      ),
+    )
   }
 
   function requestCheckout() {
     if (!cartItems.length) return
     if (user && user.role !== 'buyer') { setToast('Narudžbu može predati samo prijavljeni kupac.'); return }
     if (!user) { setAuthMode('login'); setAuthReturnToCheckout(true); setAuthOpen(true); return }
+    if (cartLoading || cartOwnerId !== user.id) { setToast('Pričekaj da se košarica računa učita.'); return }
     setPaymentMessage('')
     setCheckoutOpen(true)
   }
@@ -323,13 +624,21 @@ function App() {
       void refreshProducts(nextUser)
       setAuthOpen(false)
       setPage(nextUser.role === 'buyer' ? page : 'dashboard')
-      addNotice(`Prijavljeni ste kao ${labelForRole[nextUser.role].toLocaleLowerCase('hr')}.`)
-
-      if (authReturnToCheckout) {
-        setAuthReturnToCheckout(false)
-        if (nextUser.role === 'buyer') setCheckoutOpen(true)
-        else setToast('Za kupnju potreban je račun Kupac.')
-      }
+      const returnToCheckout = authReturnToCheckout
+      setAuthReturnToCheckout(false)
+      void initializeProfile(nextUser, cartRef.current).then((cartReady) => {
+        addNotice(
+          `Prijavljeni ste kao ${labelForRole[nextUser.role].toLocaleLowerCase('hr')}.`,
+          nextUser,
+        )
+        if (returnToCheckout) {
+          if (nextUser.role === 'buyer' && cartReady) {
+            setCheckoutOpen(true)
+          } else if (nextUser.role !== 'buyer') {
+            setToast('Za kupnju potreban je račun Kupac.')
+          }
+        }
+      })
 
       if (pendingAuctionId !== null) {
         const id = pendingAuctionId
@@ -365,74 +674,133 @@ function App() {
 
   async function handleLogout() {
     try {
+      await cartSaveQueue.current
       await logout()
       setToast('Odjavljeni ste.')
     } catch (error) {
       setToast(error instanceof Error ? `Odjavljeni ste lokalno: ${error.message}` : 'Odjavljeni ste lokalno.')
     } finally {
       clearAccessToken()
+      profileLoadId.current += 1
+      profileLoads.current.clear()
+      initializedProfileTokens.current.clear()
+      noticeOwnerId.current = null
       setUser(null)
+      setCartOwnerId(null)
+      setCartLoading(false)
+      const guestCart = storage.read<CartLine[]>('cart', [])
+      persistedCartRef.current = guestCart
+      setCartState(guestCart)
+      setOrders([])
+      setNotices([])
+      setProfileDataReady(true)
       setPage('shop')
       void refreshProducts(null)
     }
   }
 
-  function completePayment(event: FormEvent<HTMLFormElement>) {
+  async function completePayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!user) { setCheckoutOpen(false); setAuthMode('login'); setAuthReturnToCheckout(true); setAuthOpen(true); return }
     if (user.role !== 'buyer') { setPaymentMessage('Za predaju narudžbe prijavi se s demo ulogom Kupac.'); return }
-    const invalidLine = cart.find((line) => (products.find((product) => product.id === line.productId)?.stock ?? 0) < line.quantity)
-    if (invalidLine) { setPaymentMessage('Zaliha artikla promijenila se. Uredi košaricu prije nove potvrde.'); return }
+    if (cartLoading || cartOwnerId !== user.id) { setPaymentMessage('Košarica računa još se učitava. Pokušaj ponovno.'); return }
     if (paymentLock.current) return
+    const formData = new FormData(event.currentTarget)
+    const shippingAddress = String(formData.get('shippingAddress') ?? '').trim()
+    if (!shippingAddress) {
+      setPaymentMessage('Unesi adresu dostave.')
+      return
+    }
+
     paymentLock.current = true
     setPaymentProcessing(true)
     setPaymentMessage('Obrađujemo simuliranu uplatu…')
-    window.setTimeout(() => {
+    try {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 650))
       if (paymentOutcome === 'declined') {
         setPaymentMessage('Plaćanje je odbijeno. Zaliha nije promijenjena; možete pokušati ponovno.')
-        setPaymentProcessing(false)
-        paymentLock.current = false
         return
       }
       if (paymentOutcome === 'timeout') {
         setPaymentMessage('Zahtjev je istekao bez potvrde. Narudžba nije stvorena i zaliha nije smanjena. Ako simulirana potvrda stigne kasnije, ignorira se.')
-        setPaymentProcessing(false)
-        paymentLock.current = false
         return
       }
-      const order: Order = {
-        id: String(Date.now()).slice(-8), buyerId: user.id, buyerName: user.name, createdAt: Date.now(), payment: 'success', total: cartTotal,
-        items: cartItems.map(({ line, product }) => ({ productId: product.id, name: product.name, category: product.category, price: product.price, quantity: line.quantity, sellerId: product.sellerId, seller: product.seller })),
+
+      await cartSaveQueue.current
+      if (cartRef.current !== persistedCartRef.current) {
+        throw new Error('Košarica još nije sinkronizirana. Pokušaj ponovno.')
       }
-      setProducts((current) => current.map((product) => {
-        const bought = cart.find((line) => line.productId === product.id)
-        return bought ? { ...product, stock: Math.max(0, product.stock - bought.quantity) } : product
-      }))
-      setOrders((current) => [order, ...current])
-      setCart([])
+      const order = await checkoutApi({
+        shippingAddress,
+        idempotencyKey: paymentAttemptKey.current ??= crypto.randomUUID(),
+      })
+      const savedOrder = mapApiOrder(order)
+      setOrders((current) => [savedOrder, ...current.filter((item) => item.id !== savedOrder.id)])
       setCheckoutOpen(false)
+      setPage('orders')
+      paymentAttemptKey.current = null
+      addNotice(`Narudžba #${savedOrder.id} je potvrđena. Plaćanje je simulirano.`)
+      setToast('Narudžba je uspješno stvorena.')
+      try {
+        const remainingCart = await getCart()
+        persistedCartRef.current = remainingCart
+        setCartState(remainingCart)
+      } catch (error) {
+        persistedCartRef.current = []
+        setCartState([])
+        setToast(
+          error instanceof Error
+            ? `Narudžba je spremljena, ali košarica se nije osvježila: ${error.message}`
+            : 'Narudžba je spremljena, ali košarica se nije osvježila.',
+        )
+      }
+      void refreshProducts(user)
+    } catch (error) {
+      setPaymentMessage(
+        error instanceof Error
+          ? error.message
+          : 'Narudžba nije spremljena. Pokušaj ponovno.',
+      )
+      void refreshProducts(user)
+    } finally {
       setPaymentProcessing(false)
       paymentLock.current = false
-      setPage('orders')
-      addNotice(`Narudžba #${order.id} je potvrđena. Plaćanje je simulirano.`)
-      setToast('Narudžba je uspješno stvorena.')
-    }, 650)
+    }
   }
 
-  function cancelOrder(order: Order) {
+  async function cancelOrder(order: Order) {
     if (orderStatus(order, now) !== 'U pripremi' || order.cancelledAt) return
-    setOrders((current) => current.map((item) => item.id === order.id ? { ...item, cancelledAt: Date.now() } : item))
-    setProducts((current) => current.map((product) => {
-      const line = order.items.find((item) => item.productId === product.id)
-      return line ? { ...product, stock: product.stock + line.quantity } : product
-    }))
-    addNotice(`Narudžba #${order.id} je otkazana; zaliha je vraćena.`)
+    try {
+      const cancelled = mapApiOrder(await cancelApiOrder(order.id))
+      setOrders((current) =>
+        current.map((item) => (item.id === order.id ? cancelled : item)),
+      )
+      addNotice(`Narudžba #${order.id} je otkazana; zaliha je vraćena.`)
+      setToast('Narudžba je otkazana, a zaliha vraćena.')
+      if (user) void refreshProducts(user)
+    } catch (error) {
+      setToast(
+        error instanceof Error
+          ? error.message
+          : 'Narudžbu nije moguće otkazati.',
+      )
+    }
   }
 
   function leaveReview(order: Order) {
     const draft = reviewDrafts[order.id]
     if (!draft || draft.text.trim().length < 4) return
     setOrders((current) => current.map((item) => item.id === order.id ? { ...item, review: draft } : item))
+    if (user) {
+      const reviews = storage.read<Record<string, Review>>(
+        `reviews-${user.id}`,
+        {},
+      )
+      storage.write(`reviews-${user.id}`, {
+        ...reviews,
+        [order.id]: draft,
+      })
+    }
     setProducts((current) => current.map((product) => {
       const purchased = order.items.some((item) => item.productId === product.id)
       if (!purchased) return product
@@ -515,12 +883,72 @@ function App() {
       setProducts((current) =>
         current.map((item) =>
           item.id === productId
-            ? { ...item, active: updated.status === 'ACTIVE' }
+            ? {
+                ...item,
+                status: updated.status,
+                active: updated.status === 'ACTIVE',
+              }
             : item,
         ),
       )
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'Status oglasa nije spremljen.')
+    }
+  }
+
+  async function updateProduct(
+    productId: number,
+    input: ProductUpdateInput,
+  ): Promise<void> {
+    try {
+      const updated = await updateListing(productId, {
+        title: input.title,
+        description: input.description,
+        price: input.price,
+        categoryId: input.categoryId,
+        location: input.location,
+        stockQuantity: input.stockQuantity,
+        condition: input.condition,
+        imageUrl: input.imageUrl,
+        status: input.status,
+      })
+      const product = mapApiListing(updated)
+      setProducts((current) =>
+        current.map((item) => (item.id === product.id ? product : item)),
+      )
+      setToast('Promjene oglasa su spremljene.')
+    } catch (error) {
+      setToast(
+        error instanceof Error
+          ? error.message
+          : 'Promjene oglasa nisu spremljene.',
+      )
+      throw error
+    }
+  }
+
+  async function markAllRead() {
+    if (!user || !notices.some((notice) => !notice.read)) return
+    const userId = user.id
+    try {
+      const updated = await markAllNotificationsRead()
+      if (noticeOwnerId.current !== userId) return
+      const readById = new Map(
+        updated.map((notification) => [
+          String(notification.id),
+          mapApiNotification(notification),
+        ]),
+      )
+      setNotices((current) =>
+        current.map((notice) => readById.get(notice.id) ?? notice),
+      )
+    } catch (error) {
+      if (noticeOwnerId.current !== userId) return
+      setToast(
+        error instanceof Error
+          ? `Obavijesti nisu ažurirane: ${error.message}`
+          : 'Obavijesti nisu ažurirane.',
+      )
     }
   }
 
@@ -566,6 +994,9 @@ function App() {
 
   const bidLot = auctionLots.find((lot) => lot.id === bidAuctionId)
 
+  initializeProfileRef.current = initializeProfile
+  addNoticeRef.current = addNotice
+
   return (
     <div className="site-shell shop-shell">
       <Header
@@ -579,7 +1010,7 @@ function App() {
         onHome={() => setPage('shop')}
         onOpenPage={openPage}
         onToggleNotifications={() => setNotificationOpen(!notificationOpen)}
-        onMarkAllRead={() => setNotices((current) => current.map((notice) => ({ ...notice, read: true })))}
+        onMarkAllRead={() => void markAllRead()}
         onLogin={() => { setAuthMode('login'); setAuthOpen(true) }}
         onLogout={() => void handleLogout()}
       />
@@ -636,6 +1067,7 @@ function App() {
           onToggleNewProduct={() => setShowNewProduct(!showNewProduct)}
           onAddProduct={addProduct}
           onUpdateStock={updateStock}
+          onUpdateProduct={updateProduct}
           onToggleActive={(productId) => void toggleProductStatus(productId)}
         />
       )}

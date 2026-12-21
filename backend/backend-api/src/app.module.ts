@@ -10,6 +10,8 @@ import { CategoriesModule } from './categories/categories.module';
 import { ListingsModule } from './listings/listings.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { CommerceModule } from './commerce/commerce.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -33,6 +35,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ListingsModule,
     AuthModule,
     UsersModule,
+    CommerceModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [

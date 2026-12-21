@@ -1,8 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { SalesChart } from '../components/SalesChart'
 import { ProductArtwork } from '../components/ProductArtwork'
+import { EditListingModal } from '../components/modals/EditListingModal'
 import { conditions } from '../data/catalog'
-import type { CategoryOption, Order, Product, User } from '../types'
+import type {
+  CategoryOption,
+  Order,
+  Product,
+  ProductUpdateInput,
+  User,
+} from '../types'
 import { labelForRole } from '../utils/roles'
 
 type DashboardPageProps = {
@@ -18,11 +25,16 @@ type DashboardPageProps = {
   onToggleNewProduct: () => void
   onAddProduct: (event: FormEvent<HTMLFormElement>) => void
   onUpdateStock: (productId: number, stock: number) => Promise<void>
+  onUpdateProduct: (
+    productId: number,
+    input: ProductUpdateInput,
+  ) => Promise<void>
   onToggleActive: (productId: number) => void
 }
 
-export function DashboardPage({ user, orders, activeProducts, sellerProducts, categoryOptions, cityNames, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onToggleActive }: DashboardPageProps) {
+export function DashboardPage({ user, orders, activeProducts, sellerProducts, categoryOptions, cityNames, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onUpdateProduct, onToggleActive }: DashboardPageProps) {
   const [stockDrafts, setStockDrafts] = useState<Record<number, string>>({})
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
 
   function saveStockDraft(productId: number, currentStock: number) {
     const draft = stockDrafts[productId]
@@ -93,6 +105,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ca
                   <div><strong>{product.name}</strong><small>{product.seller} · {product.city} · €{product.price.toFixed(2)}</small></div>
                   <label>Zaliha<input type="number" min="0" step="1" value={stockDrafts[product.id] ?? product.stock} onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => saveStockDraft(product.id, product.stock)} /></label>
                   <span className={product.active ? 'inventory-active' : 'inventory-removed'}>{product.active ? 'Aktivan' : 'Skriven'}</span>
+                  <button className="subtle-action edit-listing-trigger" onClick={() => setEditingProduct(product)}>Uredi</button>
                   <button className="subtle-action" onClick={() => onToggleActive(product.id)}>{user.role === 'admin' ? (product.active ? 'Ukloni' : 'Vrati') : (product.active ? 'Sakrij' : 'Objavi')}</button>
                 </article>
               ))}
@@ -101,6 +114,19 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ca
         )}
       </main>
       <SalesChart orders={orders} role={user.role} userId={user.id} />
+      {editingProduct && (
+        <EditListingModal
+          product={editingProduct}
+          categoryOptions={categoryOptions}
+          cityNames={cityNames}
+          isAdmin={user.role === 'admin'}
+          onSave={async (productId, input) => {
+            await onUpdateProduct(productId, input)
+            setEditingProduct(null)
+          }}
+          onClose={() => setEditingProduct(null)}
+        />
+      )}
     </>
   )
 }

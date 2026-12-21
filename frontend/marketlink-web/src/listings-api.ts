@@ -34,8 +34,18 @@ export interface NewApiListing {
 }
 
 export type ApiListingUpdate = Partial<
-  Pick<ApiListing, 'stockQuantity' | 'status'>
->;
+  Pick<
+    ApiListing,
+    | 'title'
+    | 'description'
+    | 'price'
+    | 'categoryId'
+    | 'location'
+    | 'stockQuantity'
+    | 'condition'
+    | 'status'
+  >
+> & { imageUrl?: string };
 
 export function getCategories(): Promise<ApiCategory[]> {
   return apiRequest('/categories');

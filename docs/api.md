@@ -568,6 +568,34 @@ curl -X DELETE http://localhost:3000/listings/2
 
 ---
 
+## Cart, orders, and notifications
+
+These endpoints require `Authorization: Bearer <token>`. Carts and notifications are scoped to the authenticated account.
+
+| Method | Route | Description |
+|---|---|---|
+| `GET` | `/cart` | Get the authenticated account's cart |
+| `PUT` | `/cart` | Replace the cart with `{ "items": [{ "productId": 2, "quantity": 1 }] }` |
+| `POST` | `/cart/merge` | Merge guest-cart items into the account cart |
+| `GET` | `/orders` | List orders allowed for the authenticated role |
+| `POST` | `/orders/checkout` | Create an order and simulated successful payment; buyer only |
+| `POST` | `/orders/:id/cancel` | Cancel an eligible order and restore stock |
+| `GET` | `/notifications` | List the authenticated account's notifications |
+| `POST` | `/notifications` | Create an account-specific notification |
+| `PATCH` | `/notifications/read-all` | Mark the account's notifications as read |
+| `PATCH` | `/notifications/:id/read` | Mark one owned notification as read |
+
+Checkout accepts a shipping address and an idempotency key:
+
+```json
+{
+  "shippingAddress": "Ulica 1, Split",
+  "idempotencyKey": "7d3b1f91-cf94-4d3a-950c-5f3462a1e35d"
+}
+```
+
+Checkout revalidates stock and updates the order, payment, cart, and inventory in one database transaction.
+
 ## Planned Endpoints
 
 | Method | Route | Description |
@@ -575,8 +603,6 @@ curl -X DELETE http://localhost:3000/listings/2
 | `GET` | `/stores` | List all stores/markets |
 | `POST` | `/stores` | Create a store |
 | `GET` | `/stores/:id/listings` | Listings scoped to a store |
-| `POST` | `/orders` | Place an order |
-| `GET` | `/orders` | List orders |
 
 ---
 
