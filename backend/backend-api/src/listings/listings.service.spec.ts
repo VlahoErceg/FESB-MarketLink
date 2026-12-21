@@ -20,7 +20,7 @@ describe('ListingsService', () => {
   };
 
   beforeEach(async () => {
-    for (const listing of await repository.findAll()) {
+    for (const listing of await repository.findForManagement()) {
       await repository.remove(listing.id);
     }
   });
@@ -38,6 +38,44 @@ describe('ListingsService', () => {
     );
 
     expect(listing.sellerId).toBe(seller.id);
+    await expect(service.findAll()).resolves.toMatchObject([
+      { id: listing.id, status: 'ACTIVE' },
+    ]);
+  });
+
+  it('stores stock and condition and updates listing visibility', async () => {
+    const listing = await service.create(
+      {
+        title: 'Used chair',
+        description: 'Good condition',
+        price: 20,
+        categoryId: 1,
+        location: 'Split',
+        stockQuantity: 3,
+        condition: 'Vrlo dobro',
+      },
+      seller,
+    );
+
+    expect(listing).toMatchObject({
+      stockQuantity: 3,
+      condition: 'Vrlo dobro',
+      status: 'ACTIVE',
+    });
+
+    const hidden = await service.update(
+      listing.id,
+      { stockQuantity: 2, status: 'INACTIVE' },
+      seller,
+    );
+    expect(hidden).toMatchObject({
+      stockQuantity: 2,
+      status: 'INACTIVE',
+    });
+    await expect(service.findAll()).resolves.toEqual([]);
+    await expect(service.findForManagement(seller)).resolves.toMatchObject([
+      { id: listing.id, status: 'INACTIVE' },
+    ]);
   });
 
   it('prevents a seller from updating or deleting another seller’s listing', async () => {

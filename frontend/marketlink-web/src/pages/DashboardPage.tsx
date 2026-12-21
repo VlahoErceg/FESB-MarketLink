@@ -1,7 +1,8 @@
-import type { FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { SalesChart } from '../components/SalesChart'
-import { categories, cities, conditions } from '../data/catalog'
-import type { Order, Product, User } from '../types'
+import { ProductArtwork } from '../components/ProductArtwork'
+import { conditions } from '../data/catalog'
+import type { CategoryOption, Order, Product, User } from '../types'
 import { labelForRole } from '../utils/roles'
 
 type DashboardPageProps = {
@@ -9,16 +10,43 @@ type DashboardPageProps = {
   orders: Order[]
   activeProducts: Product[]
   sellerProducts: Product[]
+  categoryOptions: CategoryOption[]
+  cityNames: string[]
   roleSales: number
   unreadCount: number
   showNewProduct: boolean
   onToggleNewProduct: () => void
   onAddProduct: (event: FormEvent<HTMLFormElement>) => void
-  onUpdateStock: (productId: number, stock: number) => void
+  onUpdateStock: (productId: number, stock: number) => Promise<void>
   onToggleActive: (productId: number) => void
 }
 
-export function DashboardPage({ user, orders, activeProducts, sellerProducts, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onToggleActive }: DashboardPageProps) {
+export function DashboardPage({ user, orders, activeProducts, sellerProducts, categoryOptions, cityNames, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onToggleActive }: DashboardPageProps) {
+  const [stockDrafts, setStockDrafts] = useState<Record<number, string>>({})
+
+  function saveStockDraft(productId: number, currentStock: number) {
+    const draft = stockDrafts[productId]
+    if (draft === undefined) return
+    const stock = Number(draft)
+    if (!Number.isInteger(stock) || stock < 0 || stock === currentStock) {
+      setStockDrafts((current) => {
+        const next = { ...current }
+        delete next[productId]
+        return next
+      })
+      return
+    }
+
+    void onUpdateStock(productId, stock).finally(() => {
+      setStockDrafts((current) => {
+        if (current[productId] !== draft) return current
+        const next = { ...current }
+        delete next[productId]
+        return next
+      })
+    })
+  }
+
   return (
     <>
       <main className="app-page">
@@ -26,7 +54,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
           <div>
             <div className="eyebrow">RADNI PROSTOR · {labelForRole[user.role].toLocaleUpperCase('hr')}</div>
             <h1>{user.role === 'admin' ? 'Pregled tržnice.' : user.role === 'seller' ? 'Moja prodaja.' : 'Moj pregled.'}</h1>
-            <p>Podaci i radnje demonstriraju sučelje na lokalnim podacima ovog preglednika.</p>
+            <p>Oglasi, zaliha i status sinkroniziraju se s MarketLink bazom.</p>
           </div>
           <div className="role-label">Uloga <strong>{labelForRole[user.role]}</strong></div>
         </div>
@@ -39,7 +67,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
         {user.role === 'buyer' ? (
           <section className="dashboard-panel">
             <div className="panel-title"><div><h2>Preporuke za kupca</h2><p>Prijedlozi su objašnjeni kategorijom i ocjenama iz demo kataloga.</p></div></div>
-            <div className="buyer-recos">{activeProducts.slice(0, 4).map((product) => <div key={product.id}><span>{product.image}</span><b>{product.name}</b><small>Popularno u kategoriji {product.category} · ★ {product.rating.toFixed(1)}</small></div>)}</div>
+            <div className="buyer-recos">{activeProducts.slice(0, 4).map((product) => <div key={product.id}><ProductArtwork product={product} emojiClassName="buyer-reco-emoji" photoClassName="buyer-reco-photo" /><b>{product.name}</b><small>Popularno u kategoriji {product.category} · ★ {product.rating.toFixed(1)}</small></div>)}</div>
           </section>
         ) : (
           <section className="dashboard-panel">
@@ -50,10 +78,10 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
             {showNewProduct && user.role === 'seller' && (
               <form className="new-product-form" onSubmit={onAddProduct}>
                 <label>Naziv<input name="name" required minLength={3} placeholder="Naziv proizvoda" /></label>
-                <label>Kategorija<select name="category">{categories.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
+                <label>Kategorija<select name="category" required disabled={!categoryOptions.length}>{categoryOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
                 <label>Cijena (€)<input name="price" type="number" min="0.01" step="0.01" required /></label>
                 <label>Zaliha<input name="stock" type="number" min="0" required defaultValue="1" /></label>
-                <label>Grad<select name="city">{cities.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
+                <label>Grad<select name="city">{cityNames.map((item) => <option key={item}>{item}</option>)}</select></label>
                 <label>Stanje<select name="condition">{conditions.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
                 <button type="submit" className="auth-submit">Objavi proizvod</button>
               </form>
@@ -61,9 +89,9 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
             <div className="inventory-list">
               {sellerProducts.map((product) => (
                 <article key={product.id}>
-                  <span className={`inventory-art ${product.tone}`}>{product.image}</span>
+                  <span className={`inventory-art ${product.tone}`}><ProductArtwork product={product} emojiClassName="inventory-emoji" photoClassName="inventory-photo" /></span>
                   <div><strong>{product.name}</strong><small>{product.seller} · {product.city} · €{product.price.toFixed(2)}</small></div>
-                  <label>Zaliha<input type="number" min="0" value={product.stock} onChange={(event) => onUpdateStock(product.id, Number(event.target.value))} /></label>
+                  <label>Zaliha<input type="number" min="0" step="1" value={stockDrafts[product.id] ?? product.stock} onChange={(event) => setStockDrafts((current) => ({ ...current, [product.id]: event.target.value }))} onBlur={() => saveStockDraft(product.id, product.stock)} /></label>
                   <span className={product.active ? 'inventory-active' : 'inventory-removed'}>{product.active ? 'Aktivan' : 'Skriven'}</span>
                   <button className="subtle-action" onClick={() => onToggleActive(product.id)}>{user.role === 'admin' ? (product.active ? 'Ukloni' : 'Vrati') : (product.active ? 'Sakrij' : 'Objavi')}</button>
                 </article>

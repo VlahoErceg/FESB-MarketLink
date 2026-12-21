@@ -18,7 +18,7 @@ export interface AuthResponse {
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 const ACCESS_TOKEN_KEY = 'marketlink-demo-auth-token';
 
-async function request<T>(
+export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   authenticated = false,
@@ -65,7 +65,7 @@ export function clearAccessToken(): void {
 }
 
 export function login(email: string, password: string): Promise<AuthResponse> {
-  return request('/auth/login', {
+  return apiRequest('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
@@ -77,16 +77,16 @@ export function register(input: {
   firstName: string;
   lastName: string;
 }): Promise<AuthResponse> {
-  return request('/auth/register', {
+  return apiRequest('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),
   });
 }
 
 export function getCurrentUser(): Promise<AuthUser> {
-  return request('/auth/me', {}, true);
+  return apiRequest('/auth/me', {}, true);
 }
 
 export function logout(): Promise<{ message: string }> {
-  return request('/auth/logout', { method: 'POST' }, true);
+  return apiRequest('/auth/logout', { method: 'POST' }, true);
 }

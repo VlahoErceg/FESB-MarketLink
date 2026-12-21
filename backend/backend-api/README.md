@@ -39,7 +39,7 @@ The server validates the connection settings before connecting. TypeORM schema s
 
 ## Demo authentication
 
-The API has mock authentication for local development and testing. Run the API on port `3000` and the frontend on port `5173`.
+The API uses PostgreSQL for users, Bearer sessions, categories and fixed-price listings. Run the API on port `3000` and the frontend on port `5173`.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -54,10 +54,13 @@ Available authentication endpoints:
 - `GET /auth/me` returns the authenticated user.
 - `POST /auth/logout` invalidates the current session.
 - `PUT /users/me` updates the authenticated profile.
+- `GET /categories` returns database-backed categories.
+- `GET /listings` returns active fixed-price listings.
+- `GET /listings/manage` returns all fixed-price listings managed by the authenticated seller or administrator.
 
 Use the token as `Authorization: Bearer <token>` for protected endpoints. The API also documents its endpoints at `/api` (Swagger). Listing writes require the seller or administrator role; category writes require the administrator role.
 
-Users, sessions and listings are kept in memory; passwords are hashed with Node.js `scrypt`, and sessions remain valid until logout or an API restart. Restarting the API clears registrations, sessions and listings. Seeded demo accounts are not loaded when `NODE_ENV=production`; this mock implementation is not production authentication or persistent storage. User, session and listing repository interfaces are isolated behind Nest providers so they can later be replaced with database-backed implementations. Sellers can update or delete only their own listings; administrators can manage all listings. Category service operations remain stubs, but category writes are restricted to administrators.
+Registering creates a buyer account. Demo credentials are inserted by `database/seeds/development_seed.sql` and are available only in the development database. Passwords continue to use Node.js `scrypt`; the database stores a SHA-256 hash of each opaque Bearer token, and sessions remain valid until logout. Sessions and listings survive API restarts. Apply migrations `001` and `002` before starting the API, then run the development seed; see [`database/migrations/README.md`](../../database/migrations/README.md). Unit tests use in-memory repositories. Sellers can update or remove only their own listings; administrators can manage all listings.
 
 The frontend defaults to `http://localhost:3000`; set `VITE_API_URL` to override it. The API allows `http://localhost:5173` and `http://127.0.0.1:5173` by default; set `FRONTEND_URL` to a comma-separated list to change the allowed frontend origins. `FRONTEND_ORIGIN` is still accepted as a compatibility fallback.
 

@@ -29,10 +29,12 @@ export class ListingsService {
     return this.listings.create({
       sellerId: user.id,
       title: createListingDto.title,
-      description: createListingDto.description,
+      description: createListingDto.description ?? '',
       price: createListingDto.price,
       categoryId: createListingDto.categoryId,
       location: createListingDto.location,
+      stockQuantity: createListingDto.stockQuantity ?? 0,
+      condition: createListingDto.condition ?? 'Nije navedeno',
       ...(createListingDto.imageUrl !== undefined && {
         imageUrl: createListingDto.imageUrl,
       }),
@@ -41,6 +43,18 @@ export class ListingsService {
 
   findAll(): Promise<Listing[]> {
     return this.listings.findAll();
+  }
+
+  async findForManagement(user: PublicUser): Promise<Listing[]> {
+    if (user.roles.includes('admin')) {
+      return this.listings.findForManagement();
+    }
+    if (user.roles.includes('seller')) {
+      return this.listings.findForManagement(user.id);
+    }
+    throw new ForbiddenException(
+      'Za upravljanje oglasima potrebna je uloga Prodavač.',
+    );
   }
 
   async findOne(id: number): Promise<Listing> {

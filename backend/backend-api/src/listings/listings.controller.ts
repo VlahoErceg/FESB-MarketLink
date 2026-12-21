@@ -38,6 +38,14 @@ export class ListingsController {
     return this.listingsService.findAll();
   }
 
+  @Get('manage')
+  @ApiBearerAuth()
+  @UseGuards(AccessTokenGuard, RolesGuard)
+  @Roles('seller', 'admin')
+  findForManagement(@CurrentUser() user: PublicUser) {
+    return this.listingsService.findForManagement(user);
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.listingsService.findOne(+id);

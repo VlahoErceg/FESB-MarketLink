@@ -1,4 +1,11 @@
-import { IsString, IsNotEmpty, IsNumber, IsInt, IsOptional, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Min,
+} from 'class-validator';
 
 export class CreateListingDto {
   @IsString()
@@ -6,7 +13,8 @@ export class CreateListingDto {
   title: string;
 
   @IsString()
-  description: string;
+  @IsOptional()
+  description?: string;
 
   @IsNumber()
   @Min(0)
@@ -14,6 +22,16 @@ export class CreateListingDto {
 
   @IsInt()
   categoryId: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  stockQuantity?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  condition?: string;
 
   @IsString()
   location: string;

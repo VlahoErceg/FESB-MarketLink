@@ -9,7 +9,7 @@ import { BidModal } from './components/modals/BidModal'
 import { CheckoutModal } from './components/modals/CheckoutModal'
 import { Toast } from './components/Toast'
 import { auctionLots } from './data/auctions'
-import { initialProducts } from './data/products'
+import { cities } from './data/catalog'
 import { useCatalogFilters } from './hooks/useCatalogFilters'
 import { AuctionPage } from './pages/AuctionPage'
 import { CartPage } from './pages/CartPage'
@@ -28,11 +28,42 @@ import {
   storeAccessToken,
   type AuthUser,
 } from './auth-api'
+import {
+  createListing,
+  getCategories,
+  getListings,
+  getManagedListings,
+  updateListing,
+  type ApiListing,
+} from './listings-api'
 import { orderStatus } from './utils/orders'
 import { labelForRole } from './utils/roles'
 import { storage } from './utils/storage'
+import type { CategoryOption } from './types'
 
 type AuthMode = 'login' | 'register'
+
+function mapApiListing(listing: ApiListing): Product {
+  return {
+    id: listing.id,
+    name: listing.title,
+    category: listing.categoryName,
+    price: listing.price,
+    stock: listing.stockQuantity,
+    sellerId: String(listing.sellerId),
+    seller: listing.sellerName,
+    city: listing.location,
+    condition: listing.condition,
+    rating: 0,
+    reviews: 0,
+    image: '✨',
+    ...(listing.imageUrl && {
+      imageUrl: listing.imageUrl,
+    }),
+    tone: 'peach',
+    active: listing.status === 'ACTIVE',
+  }
+}
 
 function mapAuthUser(authUser: AuthUser): User {
   const role = (['admin', 'seller', 'buyer'] as const).find((candidate) =>
@@ -52,7 +83,9 @@ function mapAuthUser(authUser: AuthUser): User {
 
 function App() {
   const [page, setPage] = useState<Page>('shop')
-  const [products, setProducts] = useState<Product[]>(() => storage.read('products', initialProducts))
+  const [products, setProducts] = useState<Product[]>([])
+  const [categoryOptions, setCategoryOptions] = useState<CategoryOption[]>([])
+  const [catalogLoading, setCatalogLoading] = useState(true)
   const [cart, setCart] = useState<CartLine[]>(() => storage.read('cart', []))
   const [favorites, setFavorites] = useState<number[]>(() => storage.read('favorites', []))
   const [orders, setOrders] = useState<Order[]>(() => storage.read('orders', []))
@@ -73,6 +106,7 @@ function App() {
   const [paymentMessage, setPaymentMessage] = useState('')
   const [paymentProcessing, setPaymentProcessing] = useState(false)
   const paymentLock = useRef(false)
+  const stockUpdateQueues = useRef(new Map<number, Promise<void>>())
   const [selectedProductId, setSelectedProductId] = useState<number | null>(null)
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | null>(null)
   const [notificationOpen, setNotificationOpen] = useState(false)
@@ -85,7 +119,6 @@ function App() {
   const [bidAuctionId, setBidAuctionId] = useState<number | null>(null)
   const [auctionBidAmount, setAuctionBidAmount] = useState('')
 
-  useEffect(() => { storage.write('products', products) }, [products])
   useEffect(() => { storage.write('cart', cart) }, [cart])
   useEffect(() => { storage.write('favorites', favorites) }, [favorites])
   useEffect(() => { storage.write('orders', orders) }, [orders])
@@ -97,17 +130,50 @@ function App() {
     let active = true
     getCurrentUser()
       .then((authUser) => {
-        if (active) setUser(mapAuthUser(authUser))
+        if (active) {
+          const nextUser = mapAuthUser(authUser)
+          setUser(nextUser)
+          void refreshProducts(nextUser)
+        }
       })
       .catch((error: unknown) => {
         clearAccessToken()
         if (active) {
           setUser(null)
           setToast(error instanceof Error ? `Sesija nije obnovljena: ${error.message}` : 'Sesija nije obnovljena.')
+          void refreshProducts(null)
         }
       })
       .finally(() => {
         if (active) setAuthRestoring(false)
+      })
+
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    let active = true
+    getListings()
+      .then((listingRows) => {
+        if (active && !getAccessToken()) {
+          setProducts(listingRows.map(mapApiListing))
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setToast(error instanceof Error ? `Katalog nije učitan: ${error.message}` : 'Katalog nije učitan.')
+        }
+      })
+      .finally(() => {
+        if (active && !getAccessToken()) setCatalogLoading(false)
+      })
+    getCategories()
+      .then((categories) => {
+        if (active) setCategoryOptions(categories)
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setToast(error instanceof Error ? `Kategorije nisu učitane: ${error.message}` : 'Kategorije nisu učitane.')
+        }
       })
 
     return () => { active = false }
@@ -129,6 +195,15 @@ function App() {
   }, [now, notices, orders])
 
   const activeProducts = useMemo(() => products.filter((product) => product.active), [products])
+  const categoryNames = useMemo(
+    () => ['Sve kategorije', ...categoryOptions.map((category) => category.name)],
+    [categoryOptions],
+  )
+  const cityNames = useMemo(
+    () => Array.from(new Set([...cities.slice(1), ...products.map((product) => product.city)])).sort((a, b) => a.localeCompare(b, 'hr')),
+    [products],
+  )
+  const filterCities = useMemo(() => ['Svi gradovi', ...cityNames], [cityNames])
   const filters = useCatalogFilters(activeProducts)
   const cartItems = cart.map((line) => ({ line, product: products.find((item) => item.id === line.productId) })).filter((entry): entry is CartEntry => Boolean(entry.product))
   const cartCount = cart.reduce((total, line) => total + line.quantity, 0)
@@ -136,6 +211,43 @@ function App() {
   const selectedProduct = products.find((product) => product.id === selectedProductId)
   const selectedAuction = auctionLots.find((lot) => lot.id === selectedAuctionId)
   const unreadCount = notices.filter((notice) => !notice.read).length
+
+  async function refreshProducts(nextUser: User | null) {
+    try {
+      const publicListings = await getListings()
+      let allListings = publicListings
+      if (nextUser?.role === 'seller' || nextUser?.role === 'admin') {
+        try {
+          const managedListings = await getManagedListings()
+          const listingsById = new Map(
+            publicListings.map((listing) => [listing.id, listing]),
+          )
+          for (const listing of managedListings) {
+            listingsById.set(listing.id, listing)
+          }
+          allListings = [...listingsById.values()].sort(
+            (left, right) =>
+              Date.parse(right.createdAt) - Date.parse(left.createdAt),
+          )
+        } catch (error) {
+          setToast(
+            error instanceof Error
+              ? `Oglasi za upravljanje nisu učitani: ${error.message}`
+              : 'Oglasi za upravljanje nisu učitani.',
+          )
+        }
+      }
+      setProducts(allListings.map(mapApiListing))
+      setCatalogLoading(false)
+    } catch (error) {
+      setCatalogLoading(false)
+      setToast(
+        error instanceof Error
+          ? `Katalog nije osvježen: ${error.message}`
+          : 'Katalog nije osvježen.',
+      )
+    }
+  }
 
   function addNotice(text: string) {
     const notice: Notice = { id: `${Date.now()}-${Math.random().toString(16).slice(2)}`, text, createdAt: Date.now(), read: false }
@@ -208,6 +320,7 @@ function App() {
       const nextUser = mapAuthUser(response.user)
       storeAccessToken(response.accessToken)
       setUser(nextUser)
+      void refreshProducts(nextUser)
       setAuthOpen(false)
       setPage(nextUser.role === 'buyer' ? page : 'dashboard')
       addNotice(`Prijavljeni ste kao ${labelForRole[nextUser.role].toLocaleLowerCase('hr')}.`)
@@ -260,6 +373,7 @@ function App() {
       clearAccessToken()
       setUser(null)
       setPage('shop')
+      void refreshProducts(null)
     }
   }
 
@@ -333,23 +447,81 @@ function App() {
     setNotificationOpen(false)
   }
 
-  function updateStock(productId: number, stock: number) {
-    setProducts((current) => current.map((product) => product.id === productId ? { ...product, stock: Math.max(0, stock) } : product))
+  function updateStock(productId: number, stock: number): Promise<void> {
+    const previous = stockUpdateQueues.current.get(productId) ?? Promise.resolve()
+    const update = previous
+      .then(async () => {
+        const listing = await updateListing(productId, {
+          stockQuantity: Math.max(0, stock),
+        })
+        setProducts((current) =>
+          current.map((product) =>
+            product.id === productId
+              ? { ...product, stock: listing.stockQuantity }
+              : product,
+          ),
+        )
+      })
+      .catch((error: unknown) => {
+        setToast(error instanceof Error ? error.message : 'Zaliha nije spremljena.')
+      })
+    stockUpdateQueues.current.set(productId, update)
+    void update.finally(() => {
+      if (stockUpdateQueues.current.get(productId) === update) {
+        stockUpdateQueues.current.delete(productId)
+      }
+    })
+    return update
   }
 
-  function addProduct(event: FormEvent<HTMLFormElement>) {
+  async function addProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!user) return
     const data = new FormData(event.currentTarget)
-    const product: Product = {
-      id: Math.max(0, ...products.map((item) => item.id)) + 1,
-      name: String(data.get('name')).trim(), category: String(data.get('category')), price: Number(data.get('price')), stock: Number(data.get('stock')),
-      sellerId: user.id, seller: user.name, city: String(data.get('city')), condition: String(data.get('condition')), rating: 0, reviews: 0, image: '✨', tone: 'peach', active: true,
+    const categoryId = Number(data.get('category'))
+    if (!categoryOptions.some((category) => category.id === categoryId)) {
+      setToast('Odaberi valjanu kategoriju proizvoda.')
+      return
     }
-    setProducts((current) => [product, ...current])
-    setShowNewProduct(false)
-    setToast('Novi artikl objavljen je u katalogu.')
-    addNotice(`Artikl „${product.name}” dodan je u katalog.`)
+    try {
+      const listing = await createListing({
+        title: String(data.get('name')).trim(),
+        price: Number(data.get('price')),
+        categoryId,
+        location: String(data.get('city')),
+        stockQuantity: Number(data.get('stock')),
+        condition: String(data.get('condition')),
+      })
+      const product = mapApiListing(listing)
+      setProducts((current) => [product, ...current.filter((item) => item.id !== product.id)])
+      setShowNewProduct(false)
+      setToast('Novi artikl objavljen je u katalogu.')
+      addNotice(`Artikl „${product.name}” dodan je u katalog.`)
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Proizvod nije objavljen.')
+    }
+  }
+
+  async function toggleProductStatus(productId: number) {
+    const product = products.find((item) => item.id === productId)
+    if (!user || !product) return
+    const status = product.active
+      ? user.role === 'admin'
+        ? 'REMOVED'
+        : 'INACTIVE'
+      : 'ACTIVE'
+    try {
+      const updated = await updateListing(productId, { status })
+      setProducts((current) =>
+        current.map((item) =>
+          item.id === productId
+            ? { ...item, active: updated.status === 'ACTIVE' }
+            : item,
+        ),
+      )
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Status oglasa nije spremljen.')
+    }
   }
 
   const visibleOrders = useMemo(() => {
@@ -415,6 +587,9 @@ function App() {
       {page === 'shop' && (
         <ShopPage
           activeProducts={activeProducts}
+          categoryNames={categoryNames}
+          cityNames={filterCities}
+          catalogLoading={catalogLoading}
           filters={filters}
           favorites={favorites}
           auctionUpdates={auctionUpdates}
@@ -453,13 +628,15 @@ function App() {
           orders={visibleOrders}
           activeProducts={activeProducts}
           sellerProducts={sellerProducts}
+          categoryOptions={categoryOptions}
+          cityNames={cityNames}
           roleSales={roleSales}
           unreadCount={unreadCount}
           showNewProduct={showNewProduct}
           onToggleNewProduct={() => setShowNewProduct(!showNewProduct)}
           onAddProduct={addProduct}
           onUpdateStock={updateStock}
-          onToggleActive={(productId) => setProducts((current) => current.map((item) => item.id === productId ? { ...item, active: !item.active } : item))}
+          onToggleActive={(productId) => void toggleProductStatus(productId)}
         />
       )}
 

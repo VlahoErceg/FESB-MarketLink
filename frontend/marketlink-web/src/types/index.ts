@@ -2,7 +2,9 @@ export type Role = 'buyer' | 'seller' | 'admin'
 
 export type Page = 'shop' | 'product' | 'auction' | 'cart' | 'orders' | 'dashboard'
 
-export type Product = { id: number; name: string; category: string; price: number; stock: number; sellerId: string; seller: string; city: string; condition: string; rating: number; reviews: number; image: string; tone: string; active: boolean }
+export type Product = { id: number; name: string; category: string; price: number; stock: number; sellerId: string; seller: string; city: string; condition: string; rating: number; reviews: number; image: string; imageUrl?: string; tone: string; active: boolean }
+
+export type CategoryOption = { id: number; name: string }
 
 export type CartLine = { productId: number; quantity: number }
 
