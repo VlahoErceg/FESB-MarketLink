@@ -56,7 +56,7 @@ export function AuthModal({
         <span className="brand-mark">m</span>
         <div className="eyebrow">MARKETLINK DEMO RAČUN</div>
         <h2 id="auth-title">{mode === 'login' ? 'Prijava' : 'Registracija'}</h2>
-        <p>Registracija dodjeljuje ulogu Kupac. Demo računi i sesije čuvaju se samo u memoriji servera.</p>
+        <p>Registracija dodjeljuje ulogu Kupac. Demo računi su razvojni; prijava i oglasi povezuju se s bazom.</p>
         <div className="auth-mode-tabs" role="group" aria-label="Odabir načina autentikacije">
           <button type="button" className={mode === 'login' ? 'is-active' : ''} disabled={busy} onClick={() => onModeChange('login')}>Prijava</button>
           <button type="button" className={mode === 'register' ? 'is-active' : ''} disabled={busy} onClick={() => onModeChange('register')}>Registracija</button>
@@ -84,7 +84,7 @@ export function AuthModal({
             ))}
           </div>
         )}
-        <small className="demo-disclaimer">Mock autentikacija za razvoj i testiranje; podaci i sesije brišu se ponovnim pokretanjem API-ja.</small>
+        <small className="demo-disclaimer">Demo računi dostupni su samo u razvojnoj bazi; odjava poništava sesiju.</small>
       </section>
     </div>
   )

@@ -2,7 +2,7 @@
 -- Source model: database/ER-DIAGRAM.md; sample values supplied in the seed pack.
 -- Development/test fixtures only; rows use the reserved 910000+ ID range.
 -- Inserts use ON CONFLICT DO NOTHING; the script does not delete rows or change schema.
--- Sample account password represented by the supplied bcrypt hash: MarketLink123!
+-- Sample accounts use bcrypt hashes; the three UI demo accounts are configured with scrypt hashes below.
 -- Auction product rows require public.products.price to allow NULL.
 
 BEGIN;
@@ -20,7 +20,7 @@ BEGIN
       ('user_roles','user_id'),('user_roles','role_id'),('user_roles','assigned_at'),
       ('seller_requests','seller_request_id'),('seller_requests','user_id'),('seller_requests','reviewed_by'),('seller_requests','request_number'),('seller_requests','status'),('seller_requests','submitted_at'),('seller_requests','reviewed_at'),
       ('categories','category_id'),('categories','name'),('categories','description'),('categories','parent_category_id'),
-      ('products','product_id'),('products','seller_id'),('products','category_id'),('products','name'),('products','description'),('products','sale_type'),('products','price'),('products','stock_quantity'),('products','unit'),('products','location'),('products','image_url'),('products','status'),('products','created_at'),('products','updated_at'),
+      ('products','product_id'),('products','seller_id'),('products','category_id'),('products','name'),('products','description'),('products','sale_type'),('products','price'),('products','stock_quantity'),('products','unit'),('products','location'),('products','image_url'),('products','condition'),('products','status'),('products','created_at'),('products','updated_at'),
       ('auctions','auction_id'),('auctions','product_id'),('auctions','starting_price'),('auctions','current_price'),('auctions','minimum_increment'),('auctions','start_time'),('auctions','end_time'),('auctions','status'),
       ('bids','bid_id'),('bids','auction_id'),('bids','bidder_id'),('bids','amount'),('bids','created_at'),
       ('carts','cart_id'),('carts','customer_id'),('carts','created_at'),('carts','updated_at'),
@@ -76,8 +76,15 @@ VALUES
 (910005, 'luka.maric@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Luka', 'Marić', '+385911000005', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '35 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
 (910006, 'petra.juric@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Petra', 'Jurić', '+385911000006', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '30 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
 (910007, 'dino.vukovic@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Dino', 'Vuković', '+385911000007', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '20 days', CURRENT_TIMESTAMP - INTERVAL '3 days'),
-(910008, 'nika.radic@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Nika', 'Radić', '+385911000008', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '1 day')
+(910008, 'nika.radic@marketlink.test', '$2b$10$N67zx9Nifo9B0Df3LNc0huagWGawfWdeQ1iST4cT2MguQ.yAJwv9q', 'Nika', 'Radić', '+385911000008', 'individual', NULL, NULL, true, CURRENT_TIMESTAMP - INTERVAL '10 days', CURRENT_TIMESTAMP - INTERVAL '1 day'),
+(910009, 'kupac@marketlink.test', '4edc4dfd59943cf773549dcca03cd41e:67fca610cbb828851b2a4cb94ed6ce282130398dd4b014503790fd93aa5ccb27d722d94955754c5bf6b810ad8c2fc44afddb1c2df0c4bd6cc08f8a6f09373ff6', 'Ivan', 'Horvat', NULL, 'individual', NULL, NULL, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+(910010, 'prodavac@marketlink.test', 'de1e29c48e08f9ca0374dfaa9a76717b:2b01232496729b4e0f63276c52cd17cc579bac7d1c2f02b5a5c1df5712ddf539c56377f3fd96688fc1f902c99a5733691dba192a589de491c8178c05e7fbe8d8', 'Marko', 'Kovac', NULL, 'individual', NULL, NULL, true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
 ON CONFLICT DO NOTHING;
+
+-- Keep the existing seeded admin email compatible with the current demo login.
+UPDATE public.users
+SET password_hash = 'dcba4a1960c8d46c1e5c1f28e7e6016c:1fecac2762494acc140030cba018292a09061fe9f681c3085d0c5f072196ddd0b55ca77be2c9ff4b63572b00b1c06ec2996239499d912e697081b016d02512ac'
+WHERE email = 'admin@marketlink.test';
 
 -- 2. Ensure canonical application roles without replacing any pre-existing roles.
 INSERT INTO public.roles (role_name, description)
@@ -157,7 +164,9 @@ FROM (VALUES
     (910005, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '35 days'),
     (910006, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '30 days'),
     (910007, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '20 days'),
-    (910008, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '10 days')
+    (910008, 'buyer'::varchar, CURRENT_TIMESTAMP - INTERVAL '10 days'),
+    (910009, 'buyer'::varchar, CURRENT_TIMESTAMP),
+    (910010, 'seller'::varchar, CURRENT_TIMESTAMP)
 ) AS assignments(user_id, role_name, assigned_at)
 JOIN public.roles ON roles.role_name = assignments.role_name
 ON CONFLICT (user_id, role_id) DO NOTHING;

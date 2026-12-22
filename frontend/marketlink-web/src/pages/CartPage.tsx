@@ -1,4 +1,5 @@
 import type { CartEntry } from '../types'
+import { ProductArtwork } from '../components/ProductArtwork'
 
 type CartPageProps = {
   cartItems: CartEntry[]
@@ -21,7 +22,7 @@ export function CartPage({ cartItems, cartCount, cartTotal, onBack, onUpdateQuan
           <section className="cart-lines">
             {cartItems.map(({ line, product }) => (
               <article className="cart-line" key={product.id}>
-                <div className={`cart-line-art ${product.tone}`}>{product.image}</div>
+                <div className={`cart-line-art ${product.tone}`}><ProductArtwork product={product} emojiClassName="cart-line-emoji" photoClassName="cart-line-photo" /></div>
                 <div className="cart-line-info">
                   <small>{product.seller} · {product.city}</small>
                   <h3>{product.name}</h3>

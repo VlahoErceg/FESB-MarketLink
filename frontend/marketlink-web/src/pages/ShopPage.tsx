@@ -1,13 +1,18 @@
 import { AuctionSection } from '../components/AuctionSection'
 import { ProductCard } from '../components/ProductCard'
-import { categories, cities, conditions, sortOptions } from '../data/catalog'
+import { ProductArtwork } from '../components/ProductArtwork'
+import { conditions, sortOptions } from '../data/catalog'
 import type { CatalogFilters } from '../hooks/useCatalogFilters'
-import type { AuctionUpdates, Product } from '../types'
+import type { Auction, AuctionUpdates, Product } from '../types'
 
 type ShopPageProps = {
   activeProducts: Product[]
+  categoryNames: string[]
+  cityNames: string[]
+  catalogLoading: boolean
   filters: CatalogFilters
   favorites: number[]
+  auctions: Auction[]
   auctionUpdates: AuctionUpdates
   now: number
   onOpenProduct: (id: number) => void
@@ -15,10 +20,11 @@ type ShopPageProps = {
   onAddToCart: (product: Product) => void
   onStartSelling: () => void
   onBid: (id: number) => void
+  onBuyNow: (id: number) => void
   onOpenAuction: (id: number) => void
 }
 
-export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, now, onOpenProduct, onToggleFavorite, onAddToCart, onStartSelling, onBid, onOpenAuction }: ShopPageProps) {
+export function ShopPage({ activeProducts, categoryNames, cityNames, catalogLoading, filters, favorites, auctions, auctionUpdates, now, onOpenProduct, onToggleFavorite, onAddToCart, onStartSelling, onBid, onBuyNow, onOpenAuction }: ShopPageProps) {
   const { query, setQuery, category, setCategory, condition, setCondition, city, setCity, minPrice, setMinPrice, maxPrice, setMaxPrice, inStockOnly, setInStockOnly, sort, setSort, currentPage, setCurrentPage, filteredProducts, pageSize, pageCount, pageProducts, resetFilters } = filters
   const recommendations = activeProducts.filter((product) => product.category === category && category !== 'Sve kategorije').slice(0, 3)
 
@@ -54,9 +60,9 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
           <div className="catalog-toolbar">
             <label className="catalog-search"><span>⌕</span><input placeholder="Pretraži proizvode, prodavače, gradove..." value={query} onChange={(event) => { setQuery(event.target.value); setCurrentPage(1) }} /><kbd>⌘ K</kbd></label>
             <div className="catalog-filters">
-              <label><span>Kategorija</span><select value={category} onChange={(event) => { setCategory(event.target.value); setCurrentPage(1) }}>{categories.map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label><span>Kategorija</span><select value={category} onChange={(event) => { setCategory(event.target.value); setCurrentPage(1) }}>{categoryNames.map((item) => <option key={item}>{item}</option>)}</select></label>
               <label><span>Stanje</span><select value={condition} onChange={(event) => { setCondition(event.target.value); setCurrentPage(1) }}>{conditions.map((item) => <option key={item}>{item}</option>)}</select></label>
-              <label><span>Lokacija</span><select value={city} onChange={(event) => { setCity(event.target.value); setCurrentPage(1) }}>{cities.map((item) => <option key={item}>{item}</option>)}</select></label>
+              <label><span>Lokacija</span><select value={city} onChange={(event) => { setCity(event.target.value); setCurrentPage(1) }}>{cityNames.map((item) => <option key={item}>{item}</option>)}</select></label>
               <label><span>Sortiraj</span><select value={sort} onChange={(event) => setSort(event.target.value)}>{sortOptions.map((item) => <option key={item}>{item}</option>)}</select></label>
               <label className="price-filter"><span>Najniža cijena (€)</span><input type="number" min="0" placeholder="0" value={minPrice} onChange={(event) => { setMinPrice(event.target.value); setCurrentPage(1) }} /></label>
               <label className="price-filter"><span>Najviša cijena (€)</span><input type="number" min="0" placeholder="Bez limita" value={maxPrice} onChange={(event) => { setMaxPrice(event.target.value); setCurrentPage(1) }} /></label>
@@ -65,7 +71,9 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
             </div>
           </div>
           <div className="catalog-results"><span>Prikazano <strong>{pageProducts.length}</strong> od <strong>{filteredProducts.length}</strong> proizvoda</span><span>Prodaju <strong>provjereni članovi zajednice</strong></span></div>
-          {pageProducts.length
+          {catalogLoading
+            ? <div className="empty-state">Učitavanje oglasa iz baze…</div>
+            : pageProducts.length
             ? <div className="product-grid">{pageProducts.map((product) => <ProductCard key={product.id} product={product} saved={favorites.includes(product.id)} onOpen={onOpenProduct} onToggleSaved={onToggleFavorite} onAddToCart={onAddToCart} />)}</div>
             : <div className="empty-state">Nema proizvoda koji odgovaraju odabranim filtrima. <button onClick={resetFilters}>Očisti filtre</button></div>}
           {filteredProducts.length > pageSize && (
@@ -87,7 +95,7 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
           <div className="recommendation-list">
             {(recommendations.length ? recommendations : [...activeProducts].sort((a, b) => b.rating - a.rating).slice(0, 3)).map((product) => (
               <button className="recommendation-item" key={product.id} onClick={() => onOpenProduct(product.id)}>
-                <span className={`recommendation-art ${product.tone}`}>{product.image}</span>
+                <span className={`recommendation-art ${product.tone}`}><ProductArtwork product={product} emojiClassName="recommendation-emoji" photoClassName="recommendation-photo" /></span>
                 <span><small>{recommendations.length ? `Još iz kategorije ${product.category}` : 'Popularno u zajednici'}</small><strong>{product.name}</strong><em>€{product.price.toFixed(2)} · ★ {product.rating.toFixed(1)}</em></span>
                 <b>↗</b>
               </button>
@@ -101,7 +109,7 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
           <div className="community-decoration">✳</div>
         </section>
       </main>
-      <AuctionSection updates={auctionUpdates} onBid={onBid} onSelect={onOpenAuction} now={now} />
+      <AuctionSection auctions={auctions} updates={auctionUpdates} onBid={onBid} onBuyNow={onBuyNow} onSelect={onOpenAuction} now={now} />
     </>
   )
 }

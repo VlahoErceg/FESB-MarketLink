@@ -1,0 +1,65 @@
+.inventory-list > article {
+  grid-template-columns: 44px minmax(120px, 1fr) 90px 65px auto auto;
+}
+
+.edit-listing-modal {
+  width: min(100%, 720px);
+}
+
+.edit-listing-modal .app-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.edit-listing-modal .app-form > label:nth-child(2),
+.edit-listing-actions {
+  grid-column: 1 / -1;
+}
+
+.edit-listing-modal textarea {
+  min-height: 74px;
+  resize: vertical;
+  border: 1px solid #e1d9d0;
+  border-radius: 2px;
+  background: #fffdf9;
+  padding: 8px;
+  color: #4d443d;
+  font: inherit;
+}
+
+.edit-listing-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.edit-listing-actions button {
+  min-height: 35px;
+}
+
+@media (max-width: 650px) {
+  .inventory-list > article {
+    grid-template-columns: 34px minmax(80px, 1fr) 55px auto auto;
+  }
+
+  .inventory-list > article > .inventory-active,
+  .inventory-list > article > .inventory-removed {
+    display: none;
+  }
+
+  .inventory-list > article > .edit-listing-trigger {
+    grid-column: 4;
+  }
+
+  .inventory-list > article > button:last-child {
+    grid-column: 5;
+  }
+
+  .edit-listing-modal .app-form {
+    grid-template-columns: 1fr;
+  }
+
+  .edit-listing-modal .app-form > label:nth-child(2),
+  .edit-listing-actions {
+    grid-column: auto;
+  }
+}
