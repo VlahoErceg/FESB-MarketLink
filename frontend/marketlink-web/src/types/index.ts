@@ -34,6 +34,30 @@ export type User = { id: string; name: string; email: string; role: Role }
 
 export type PaymentOutcome = 'success' | 'declined' | 'timeout'
 
-export type Auction = { id: number; title: string; category: string; city: string; seller: string; bid: number; bids: number; end_time: string; condition: string; image: string; tone: string }
+export type AuctionDurationDays = 1 | 3 | 7
+
+export type Auction = {
+  id: number
+  title: string
+  category: string
+  city: string
+  seller: string
+  bid: number
+  bids: number
+  end_time: string
+  condition: string
+  image: string
+  tone: string
+  productId?: number
+  sellerId?: number
+  description?: string
+  imageUrl?: string
+  startingPrice?: number | null
+  buyNowPrice?: number | null
+  minimumIncrement?: number
+  status?: 'ACTIVE' | 'ENDED'
+  highestBidderId?: number | null
+  winnerPaymentExpiresAt?: string | null
+}
 
 export type AuctionUpdates = Record<number, { bid: number; bids: number }>

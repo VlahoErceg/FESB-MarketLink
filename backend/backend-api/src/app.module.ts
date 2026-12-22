@@ -13,6 +13,7 @@ import { UsersModule } from './users/users.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { AuctionsModule } from './auctions/auctions.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -37,6 +38,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     CommerceModule,
     NotificationsModule,
+    AuctionsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -4,11 +4,11 @@ import './styles/Nova.css'
 import './styles/Shop.css'
 import './styles/Auction.css'
 import { Header } from './components/layout/Header'
+import { AuctionCheckoutModal } from './components/modals/AuctionCheckoutModal'
 import { AuthModal } from './components/modals/AuthModal'
 import { BidModal } from './components/modals/BidModal'
 import { CheckoutModal } from './components/modals/CheckoutModal'
 import { Toast } from './components/Toast'
-import { auctionLots } from './data/auctions'
 import { cities } from './data/catalog'
 import { useCatalogFilters } from './hooks/useCatalogFilters'
 import { AuctionPage } from './pages/AuctionPage'
@@ -17,7 +17,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { ProductPage } from './pages/ProductPage'
 import { ShopPage } from './pages/ShopPage'
-import type { AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, ProductUpdateInput, Review, User } from './types'
+import type { Auction, AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, ProductUpdateInput, Review, User } from './types'
 import {
   clearAccessToken,
   getAccessToken,
@@ -53,6 +53,15 @@ import { orderStatus } from './utils/orders'
 import { labelForRole } from './utils/roles'
 import { storage } from './utils/storage'
 import type { CategoryOption } from './types'
+import {
+  buyAuctionNow,
+  checkoutAuctionWinner,
+  createAuction as createAuctionApi,
+  getAuctions,
+  mapApiAuction,
+  placeAuctionBid,
+  type NewAuction,
+} from './auctions-api'
 
 type AuthMode = 'login' | 'register'
 
@@ -210,16 +219,49 @@ function App() {
   const [selectedAuctionId, setSelectedAuctionId] = useState<number | null>(null)
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [showNewProduct, setShowNewProduct] = useState(false)
+  const [showNewAuction, setShowNewAuction] = useState(false)
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, Review>>({})
   const [now, setNow] = useState(Date.now())
   const [toast, setToast] = useState('')
-  const [auctionUpdates, setAuctionUpdates] = useState<AuctionUpdates>(() => storage.read('auction-bids', {}))
+  const [auctions, setAuctions] = useState<Auction[]>([])
   const [pendingAuctionId, setPendingAuctionId] = useState<number | null>(null)
   const [bidAuctionId, setBidAuctionId] = useState<number | null>(null)
   const [auctionBidAmount, setAuctionBidAmount] = useState('')
+  const [pendingAuctionCheckout, setPendingAuctionCheckout] = useState<{ id: number; mode: 'buy-now' | 'winning-bid' } | null>(null)
+  const [auctionCheckout, setAuctionCheckout] = useState<{ id: number; mode: 'buy-now' | 'winning-bid' } | null>(null)
+  const [auctionPaymentOutcome, setAuctionPaymentOutcome] = useState<PaymentOutcome>('success')
+  const [auctionPaymentMessage, setAuctionPaymentMessage] = useState('')
+  const [auctionPaymentProcessing, setAuctionPaymentProcessing] = useState(false)
+  const auctionPaymentLock = useRef(false)
+  const auctionPaymentAttemptKey = useRef<string | null>(null)
+  const auctionErrorShown = useRef(false)
 
   useEffect(() => { storage.write('favorites', favorites) }, [favorites])
-  useEffect(() => { storage.write('auction-bids', auctionUpdates) }, [auctionUpdates])
+  useEffect(() => {
+    let active = true
+    const loadAuctions = async () => {
+      try {
+        const rows = await getAuctions()
+        if (active) {
+          setAuctions(rows.map(mapApiAuction))
+          auctionErrorShown.current = false
+        }
+      } catch (error) {
+        if (active) {
+          if (!auctionErrorShown.current) {
+            setToast(error instanceof Error ? `Aukcije nisu učitane: ${error.message}` : 'Aukcije nisu učitane.')
+            auctionErrorShown.current = true
+          }
+        }
+      }
+    }
+    void loadAuctions()
+    const timer = window.setInterval(() => void loadAuctions(), 15_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [])
   useEffect(() => {
     if (!getAccessToken()) return
 
@@ -287,6 +329,30 @@ function App() {
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => {
+    if (!user || !profileDataReady) return
+    let active = true
+    let errorShown = false
+    const refreshUserNotifications = async () => {
+      try {
+        const rows = await getNotifications()
+        if (active && noticeOwnerId.current === user.id) {
+          setNotices(rows.map(mapApiNotification))
+          errorShown = false
+        }
+      } catch (error) {
+        if (active && !errorShown && noticeOwnerId.current === user.id) {
+          setToast(error instanceof Error ? `Obavijesti nisu osvježene: ${error.message}` : 'Obavijesti nisu osvježene.')
+          errorShown = true
+        }
+      }
+    }
+    const timer = window.setInterval(() => void refreshUserNotifications(), 15_000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [profileDataReady, user])
+  useEffect(() => {
     if (!profileDataReady || !user) return
     for (const order of orders) {
       if (order.cancelledAt) continue
@@ -314,7 +380,27 @@ function App() {
   const cartCount = cart.reduce((total, line) => total + line.quantity, 0)
   const cartTotal = cartItems.reduce((total, entry) => total + entry.product.price * entry.line.quantity, 0)
   const selectedProduct = products.find((product) => product.id === selectedProductId)
-  const selectedAuction = auctionLots.find((lot) => lot.id === selectedAuctionId)
+  const selectedAuction = auctions.find((lot) => lot.id === selectedAuctionId)
+  const auctionUpdates = useMemo<AuctionUpdates>(
+    () => Object.fromEntries(auctions.map((auction) => [
+      auction.id,
+      { bid: auction.bid, bids: auction.bids },
+    ])),
+    [auctions],
+  )
+
+  async function reloadAuctions(): Promise<void> {
+    try {
+      const rows = await getAuctions()
+      setAuctions(rows.map(mapApiAuction))
+      auctionErrorShown.current = false
+    } catch (error) {
+      if (!auctionErrorShown.current) {
+        setToast(error instanceof Error ? `Aukcije nisu osvježene: ${error.message}` : 'Aukcije nisu osvježene.')
+        auctionErrorShown.current = true
+      }
+    }
+  }
   const unreadCount = notices.filter((notice) => !notice.read).length
 
   async function refreshProducts(nextUser: User | null) {
@@ -583,25 +669,166 @@ function App() {
   }
 
   function requestAuctionBid(id: number) {
-    const lot = auctionLots.find((item) => item.id === id)
+    const lot = auctions.find((item) => item.id === id)
     if (!lot) return
-    if (new Date(lot.end_time).getTime() <= now) { setToast('Aukcija je završena; ponude više nisu moguće.'); return }
+    if (lot.status !== 'ACTIVE' || new Date(lot.end_time).getTime() <= now) { setToast('Aukcija je završena; ponude više nisu moguće.'); return }
     if (!user) { setPendingAuctionId(id); setAuthMode('login'); setAuthOpen(true); setToast('Prijavi se kao kupac prije slanja ponude.'); return }
     if (user.role !== 'buyer') { setToast('Za slanje ponude potreban je prijavljeni kupac.'); return }
     setBidAuctionId(id)
-    setAuctionBidAmount(String((auctionUpdates[id]?.bid ?? lot.bid) + 5))
+    const minimumBid = lot.bids > 0
+      ? lot.bid + (lot.minimumIncrement ?? Math.max(0.01, Math.ceil(lot.bid * 5) / 100))
+      : lot.startingPrice ?? 0.01
+    setAuctionBidAmount(minimumBid.toFixed(2))
   }
 
-  function submitAuctionBid(event: FormEvent<HTMLFormElement>) {
+  async function submitAuctionBid(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (bidAuctionId === null) return
-    const lot = auctionLots.find((item) => item.id === bidAuctionId)
+    const lot = auctions.find((item) => item.id === bidAuctionId)
     const amount = Number(auctionBidAmount)
-    if (lot && new Date(lot.end_time).getTime() <= now) { setBidAuctionId(null); setToast('Aukcija je završena; ponuda nije prihvaćena.'); return }
-    if (!lot || amount < (auctionUpdates[bidAuctionId]?.bid ?? lot.bid) + 5) { setToast('Ponuda mora biti barem 5 € viša od trenutačne.'); return }
-    setAuctionUpdates((current) => ({ ...current, [bidAuctionId]: { bid: amount, bids: (current[bidAuctionId]?.bids ?? lot.bids) + 1 } }))
-    setBidAuctionId(null)
-    setToast('Ponuda je spremljena u ovom demo pregledniku.')
+    if (!lot || lot.status !== 'ACTIVE' || new Date(lot.end_time).getTime() <= now) {
+      setBidAuctionId(null)
+      setToast('Aukcija je završena; ponuda nije prihvaćena.')
+      return
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setToast('Unesi valjan iznos ponude.')
+      return
+    }
+    try {
+      const updated = await placeAuctionBid(bidAuctionId, amount)
+      setAuctions((current) => current.map((auction) => auction.id === updated.id ? mapApiAuction(updated) : auction))
+      setBidAuctionId(null)
+      setToast('Ponuda je uspješno spremljena.')
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Ponuda nije spremljena.')
+      void reloadAuctions()
+    }
+  }
+
+  function showAuctionCheckout(
+    id: number,
+    mode: 'buy-now' | 'winning-bid',
+    buyerId = Number(user?.id),
+  ) {
+    const lot = auctions.find((item) => item.id === id)
+    if (!lot) {
+      setToast('Aukcija nije pronađena.')
+      return
+    }
+    if (mode === 'buy-now') {
+      if (
+        lot.status !== 'ACTIVE' ||
+        new Date(lot.end_time).getTime() <= now ||
+        lot.bids > 0 ||
+        lot.buyNowPrice === null ||
+        lot.buyNowPrice === undefined
+      ) {
+        setToast('Kupnja odmah više nije dostupna za ovu aukciju.')
+        return
+      }
+    } else if (
+      lot.status !== 'ENDED' ||
+      lot.highestBidderId !== buyerId ||
+      !lot.winnerPaymentExpiresAt ||
+      Date.parse(lot.winnerPaymentExpiresAt) <= now
+    ) {
+      setToast('Samo najviši ponuđač može dovršiti kupnju unutar roka od 24 sata.')
+      return
+    }
+    setAuctionPaymentMessage('')
+    setAuctionPaymentOutcome('success')
+    auctionPaymentAttemptKey.current = null
+    setAuctionCheckout({ id, mode })
+  }
+
+  function requestAuctionCheckout(
+    id: number,
+    mode: 'buy-now' | 'winning-bid',
+  ) {
+    if (!user) {
+      setPendingAuctionCheckout({ id, mode })
+      setAuthMode('login')
+      setAuthOpen(true)
+      setToast('Prijavi se kao kupac prije dovršetka kupnje.')
+      return
+    }
+    if (user.role !== 'buyer') {
+      setToast('Kupnju može dovršiti samo prijavljeni kupac.')
+      return
+    }
+    showAuctionCheckout(id, mode)
+  }
+
+  async function completeAuctionPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!auctionCheckout || !user || user.role !== 'buyer') return
+    if (auctionPaymentLock.current) return
+    const lot = auctions.find((item) => item.id === auctionCheckout.id)
+    if (!lot) {
+      setAuctionPaymentMessage('Aukcija više nije dostupna.')
+      return
+    }
+    const shippingAddress = String(
+      new FormData(event.currentTarget).get('shippingAddress') ?? '',
+    ).trim()
+    if (shippingAddress.length < 5) {
+      setAuctionPaymentMessage('Unesi valjanu adresu dostave.')
+      return
+    }
+
+    if (auctionPaymentOutcome === 'declined') {
+      setAuctionPaymentMessage(
+        'Plaćanje je odbijeno. Aukcija ostaje otvorena; možeš pokušati ponovno.',
+      )
+      return
+    }
+    if (auctionPaymentOutcome === 'timeout') {
+      setAuctionPaymentMessage(
+        'Zahtjev je istekao bez potvrde. Kupnja nije dovršena; možeš pokušati ponovno.',
+      )
+      return
+    }
+
+    auctionPaymentLock.current = true
+    setAuctionPaymentProcessing(true)
+    setAuctionPaymentMessage('Obrađujemo simuliranu uplatu…')
+    try {
+      const input = {
+        shippingAddress,
+        idempotencyKey: auctionPaymentAttemptKey.current ??= crypto.randomUUID(),
+      }
+      const apiOrder = auctionCheckout.mode === 'buy-now'
+        ? await buyAuctionNow(auctionCheckout.id, input)
+        : await checkoutAuctionWinner(auctionCheckout.id, input)
+      const savedOrder = mapApiOrder(apiOrder)
+      setOrders((current) => [
+        savedOrder,
+        ...current.filter((order) => order.id !== savedOrder.id),
+      ])
+      setAuctionCheckout(null)
+      auctionPaymentAttemptKey.current = null
+      setPage('orders')
+      setToast('Aukcijska kupnja je uspješno potvrđena.')
+      void reloadAuctions()
+      void refreshProducts(user)
+      try {
+        const notifications = await getNotifications()
+        if (noticeOwnerId.current === user.id) {
+          setNotices(notifications.map(mapApiNotification))
+        }
+      } catch (error) {
+        setToast(error instanceof Error ? `Kupnja je spremljena, ali obavijesti nisu osvježene: ${error.message}` : 'Kupnja je spremljena, ali obavijesti nisu osvježene.')
+      }
+    } catch (error) {
+      setAuctionPaymentMessage(
+        error instanceof Error ? error.message : 'Kupnja nije dovršena.',
+      )
+      void reloadAuctions()
+    } finally {
+      setAuctionPaymentProcessing(false)
+      auctionPaymentLock.current = false
+    }
   }
 
   async function completeAuth(mode: AuthMode, email: string, password: string) {
@@ -644,15 +871,27 @@ function App() {
         const id = pendingAuctionId
         setPendingAuctionId(null)
         if (nextUser.role === 'buyer') {
-          const lot = auctionLots.find((item) => item.id === id)
-          if (lot && new Date(lot.end_time).getTime() > now) {
+          const lot = auctions.find((item) => item.id === id)
+          if (lot && lot.status === 'ACTIVE' && new Date(lot.end_time).getTime() > now) {
             setBidAuctionId(id)
-            setAuctionBidAmount(String((auctionUpdates[id]?.bid ?? lot.bid) + 5))
+            const minimumBid = lot.bids > 0
+              ? lot.bid + (lot.minimumIncrement ?? Math.max(0.01, Math.ceil(lot.bid * 5) / 100))
+              : lot.startingPrice ?? 0.01
+            setAuctionBidAmount(minimumBid.toFixed(2))
           } else {
             setToast('Aukcija je završena; ponude više nisu moguće.')
           }
         } else {
           setToast('Za ponudu je potreban račun Kupac.')
+        }
+      }
+      if (pendingAuctionCheckout) {
+        const pending = pendingAuctionCheckout
+        setPendingAuctionCheckout(null)
+        if (nextUser.role === 'buyer') {
+          showAuctionCheckout(pending.id, pending.mode, Number(nextUser.id))
+        } else {
+          setToast('Za dovršetak aukcijske kupnje potreban je račun Kupac.')
         }
       }
 
@@ -870,6 +1109,60 @@ function App() {
     }
   }
 
+  async function addAuction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!user || user.role !== 'seller') return
+    const data = new FormData(event.currentTarget)
+    const categoryId = Number(data.get('categoryId'))
+    const durationValue = Number(data.get('durationDays'))
+    if (!categoryOptions.some((category) => category.id === categoryId)) {
+      setToast('Odaberi valjanu kategoriju aukcije.')
+      return
+    }
+    if (durationValue !== 1 && durationValue !== 3 && durationValue !== 7) {
+      setToast('Odaberi trajanje od 1, 3 ili 7 dana.')
+      return
+    }
+    const startingPriceText = String(data.get('startingPrice') ?? '').trim()
+    const buyNowPriceText = String(data.get('buyNowPrice') ?? '').trim()
+    const startingPrice = startingPriceText ? Number(startingPriceText) : undefined
+    const buyNowPrice = buyNowPriceText ? Number(buyNowPriceText) : undefined
+    if (
+      startingPrice !== undefined &&
+      buyNowPrice !== undefined &&
+      buyNowPrice < startingPrice
+    ) {
+      setToast('Cijena „Kupi odmah” ne može biti niža od početne cijene.')
+      return
+    }
+
+    const imageUrl = String(data.get('imageUrl') ?? '').trim()
+    const input: NewAuction = {
+      title: String(data.get('title') ?? '').trim(),
+      description: String(data.get('description') ?? '').trim(),
+      categoryId,
+      location: String(data.get('location') ?? '').trim(),
+      condition: String(data.get('condition') ?? '').trim(),
+      durationDays: durationValue,
+      ...(imageUrl && { imageUrl }),
+      ...(startingPrice !== undefined && { startingPrice }),
+      ...(buyNowPrice !== undefined && { buyNowPrice }),
+    }
+    try {
+      const created = await createAuctionApi(input)
+      const auction = mapApiAuction(created)
+      setAuctions((current) => [
+        auction,
+        ...current.filter((item) => item.id !== auction.id),
+      ])
+      setShowNewAuction(false)
+      setToast('Aukcija je objavljena.')
+      addNotice(`Aukcija „${auction.title}” je objavljena.`)
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Aukcija nije objavljena.')
+    }
+  }
+
   async function toggleProductStatus(productId: number) {
     const product = products.find((item) => item.id === productId)
     if (!user || !product) return
@@ -989,10 +1282,24 @@ function App() {
     if (authBusy) return
     setAuthOpen(false)
     setAuthReturnToCheckout(false)
+    setPendingAuctionCheckout(null)
     setAuthError('')
   }
 
-  const bidLot = auctionLots.find((lot) => lot.id === bidAuctionId)
+  const bidLot = auctions.find((lot) => lot.id === bidAuctionId)
+  const auctionCheckoutLot = auctionCheckout
+    ? auctions.find((lot) => lot.id === auctionCheckout.id)
+    : undefined
+  const auctionCheckoutPrice = auctionCheckoutLot && auctionCheckout
+    ? auctionCheckout.mode === 'buy-now'
+      ? auctionCheckoutLot.buyNowPrice ?? 0
+      : auctionCheckoutLot.bid
+    : 0
+  const bidMinimum = bidLot
+    ? bidLot.bids > 0
+      ? bidLot.bid + (bidLot.minimumIncrement ?? Math.max(0.01, Math.ceil(bidLot.bid * 5) / 100))
+      : bidLot.startingPrice ?? 0.01
+    : 0.01
 
   initializeProfileRef.current = initializeProfile
   addNoticeRef.current = addNotice
@@ -1024,19 +1331,21 @@ function App() {
           filters={filters}
           favorites={favorites}
           auctionUpdates={auctionUpdates}
+          auctions={auctions}
           now={now}
           onOpenProduct={openProduct}
           onToggleFavorite={(id) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
           onAddToCart={addToCart}
           onStartSelling={startSelling}
           onBid={requestAuctionBid}
+          onBuyNow={(id) => requestAuctionCheckout(id, 'buy-now')}
           onOpenAuction={openAuction}
         />
       )}
 
       {page === 'product' && selectedProduct && <ProductPage product={selectedProduct} onBack={() => setPage('shop')} onAddToCart={addToCart} />}
 
-      {page === 'auction' && selectedAuction && <AuctionPage auction={selectedAuction} update={auctionUpdates[selectedAuction.id]} now={now} onBack={() => setPage('shop')} onBid={requestAuctionBid} />}
+      {page === 'auction' && selectedAuction && <AuctionPage auction={selectedAuction} update={auctionUpdates[selectedAuction.id]} now={now} userId={user ? Number(user.id) : undefined} onBack={() => setPage('shop')} onBid={requestAuctionBid} onBuyNow={(id) => requestAuctionCheckout(id, 'buy-now')} onCheckout={(id) => requestAuctionCheckout(id, 'winning-bid')} />}
 
       {page === 'cart' && <CartPage cartItems={cartItems} cartCount={cartCount} cartTotal={cartTotal} onBack={() => setPage('shop')} onUpdateQuantity={updateQuantity} onCheckout={requestCheckout} />}
 
@@ -1064,8 +1373,11 @@ function App() {
           roleSales={roleSales}
           unreadCount={unreadCount}
           showNewProduct={showNewProduct}
-          onToggleNewProduct={() => setShowNewProduct(!showNewProduct)}
+          showNewAuction={showNewAuction}
+          onToggleNewProduct={() => { setShowNewProduct(!showNewProduct); setShowNewAuction(false) }}
+          onToggleNewAuction={() => { setShowNewAuction(!showNewAuction); setShowNewProduct(false) }}
           onAddProduct={addProduct}
+          onCreateAuction={addAuction}
           onUpdateStock={updateStock}
           onUpdateProduct={updateProduct}
           onToggleActive={(productId) => void toggleProductStatus(productId)}
@@ -1075,11 +1387,27 @@ function App() {
       {bidAuctionId !== null && (
         <BidModal
           lot={bidLot}
-          minimumBid={(auctionUpdates[bidAuctionId]?.bid ?? bidLot?.bid ?? 0) + 5}
+          minimumBid={bidMinimum}
           amount={auctionBidAmount}
           onAmountChange={setAuctionBidAmount}
           onSubmit={submitAuctionBid}
           onClose={() => setBidAuctionId(null)}
+        />
+      )}
+
+      {auctionCheckout && auctionCheckoutLot && (
+        <AuctionCheckoutModal
+          auction={auctionCheckoutLot}
+          price={auctionCheckoutPrice}
+          mode={auctionCheckout.mode}
+          paymentOutcome={auctionPaymentOutcome}
+          paymentMessage={auctionPaymentMessage}
+          paymentProcessing={auctionPaymentProcessing}
+          onPaymentOutcomeChange={setAuctionPaymentOutcome}
+          onSubmit={completeAuctionPayment}
+          onClose={() => {
+            if (!auctionPaymentProcessing) setAuctionCheckout(null)
+          }}
         />
       )}
 

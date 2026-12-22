@@ -22,8 +22,11 @@ type DashboardPageProps = {
   roleSales: number
   unreadCount: number
   showNewProduct: boolean
+  showNewAuction: boolean
   onToggleNewProduct: () => void
+  onToggleNewAuction: () => void
   onAddProduct: (event: FormEvent<HTMLFormElement>) => void
+  onCreateAuction: (event: FormEvent<HTMLFormElement>) => void
   onUpdateStock: (productId: number, stock: number) => Promise<void>
   onUpdateProduct: (
     productId: number,
@@ -32,7 +35,7 @@ type DashboardPageProps = {
   onToggleActive: (productId: number) => void
 }
 
-export function DashboardPage({ user, orders, activeProducts, sellerProducts, categoryOptions, cityNames, roleSales, unreadCount, showNewProduct, onToggleNewProduct, onAddProduct, onUpdateStock, onUpdateProduct, onToggleActive }: DashboardPageProps) {
+export function DashboardPage({ user, orders, activeProducts, sellerProducts, categoryOptions, cityNames, roleSales, unreadCount, showNewProduct, showNewAuction, onToggleNewProduct, onToggleNewAuction, onAddProduct, onCreateAuction, onUpdateStock, onUpdateProduct, onToggleActive }: DashboardPageProps) {
   const [stockDrafts, setStockDrafts] = useState<Record<number, string>>({})
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
 
@@ -85,7 +88,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ca
           <section className="dashboard-panel">
             <div className="panel-title">
               <div><h2>{user.role === 'admin' ? 'Moderiranje kataloga' : 'Upravljanje proizvodima'}</h2><p>{user.role === 'seller' ? 'Uređuj zalihu i status samo svojih artikala.' : 'Pregled svih aktivnih i uklonjenih artikala na tržnici.'}</p></div>
-              {user.role === 'seller' && <button className="button-primary" onClick={onToggleNewProduct}>＋ Dodaj proizvod</button>}
+              {user.role === 'seller' && <div className="panel-actions"><button className="button-primary" onClick={onToggleNewProduct}>＋ Dodaj proizvod</button><button className="subtle-action" type="button" onClick={onToggleNewAuction}>＋ Stvori aukciju</button></div>}
             </div>
             {showNewProduct && user.role === 'seller' && (
               <form className="new-product-form" onSubmit={onAddProduct}>
@@ -96,6 +99,20 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ca
                 <label>Grad<select name="city">{cityNames.map((item) => <option key={item}>{item}</option>)}</select></label>
                 <label>Stanje<select name="condition">{conditions.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
                 <button type="submit" className="auth-submit">Objavi proizvod</button>
+              </form>
+            )}
+            {showNewAuction && user.role === 'seller' && (
+              <form className="new-product-form" onSubmit={onCreateAuction}>
+                <label>Naziv<input name="title" required minLength={3} maxLength={150} placeholder="Naziv artikla" /></label>
+                <label>Kategorija<select name="categoryId" required disabled={!categoryOptions.length}>{categoryOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                <label>Lokacija<input name="location" required maxLength={120} placeholder="Grad" /></label>
+                <label>Stanje<select name="condition" required>{conditions.slice(1).map((item) => <option key={item}>{item}</option>)}</select></label>
+                <label>Trajanje<select name="durationDays" required defaultValue="1"><option value="1">1 dan</option><option value="3">3 dana</option><option value="7">7 dana</option></select></label>
+                <label>Početna cijena (€)<input name="startingPrice" type="number" min="0.01" max="99999999.99" step="0.01" placeholder="Neobavezno" /></label>
+                <label>Kupi odmah (€)<input name="buyNowPrice" type="number" min="0.01" max="99999999.99" step="0.01" placeholder="Neobavezno" /></label>
+                <label>URL slike<input name="imageUrl" type="url" maxLength={2048} placeholder="https://" /></label>
+                <label className="auction-description-field">Opis<textarea name="description" maxLength={5000} rows={3} placeholder="Opiši aukcijski artikl" /></label>
+                <button type="submit" className="auth-submit">Objavi aukciju</button>
               </form>
             )}
             <div className="inventory-list">

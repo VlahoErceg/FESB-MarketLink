@@ -24,6 +24,12 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/002_persistent_au
 
 Migration `002` adds persistent hashed Bearer sessions and the product condition field. Existing products receive the value `Nije navedeno`; development seed products are not assigned an invented condition.
 
+Migration `003` makes an auction's starting price optional and adds an optional buy-now price. Apply it after `002`:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/003_auction_buy_now.sql
+```
+
 ## Loading development data
 
 After applying migrations, load the development accounts, categories and sample products:

@@ -39,7 +39,7 @@ The server validates the connection settings before connecting. TypeORM schema s
 
 ## Demo authentication
 
-The API uses PostgreSQL for users, Bearer sessions, categories and fixed-price listings. Run the API on port `3000` and the frontend on port `5173`.
+The API uses PostgreSQL for users, Bearer sessions, categories, fixed-price listings, auctions, bids, orders and notifications. Run the API on port `3000` and the frontend on port `5173`.
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -60,10 +60,13 @@ Available authentication endpoints:
 - `GET /cart`, `PUT /cart` and `POST /cart/merge` manage an account-specific cart.
 - `GET /orders`, `POST /orders/checkout` and `POST /orders/:id/cancel` return or update persisted orders. Checkout requires `shippingAddress` and a UUID `idempotencyKey`.
 - `GET /notifications`, `POST /notifications`, `PATCH /notifications/read-all` and `PATCH /notifications/:id/read` manage account-specific notifications and read state.
+- `GET /auctions` and `GET /auctions/:id` return persisted auctions. `POST /auctions` lets a seller create an auction with a 1-, 3- or 7-day duration and optional opening/buy-now prices. Buyers use `POST /auctions/:id/bids` to bid, `POST /auctions/:id/buy-now` for an unbid auction's buy-now price, and `POST /auctions/:id/checkout` to pay for a winning bid. Both purchase endpoints require `shippingAddress` and a UUID `idempotencyKey`.
+
+The first bid must meet the opening price, or be positive when no opening price is set. Later bids must be at least 5% above the current bid, rounded up to cents. Buy-now is available only before the first bid. When an auction ends, the highest bidder has 24 hours to complete the simulated checkout; a failed payment attempt does not close the auction. Outbid and winner messages are saved to the affected buyer's notifications.
 
 Use the token as `Authorization: Bearer <token>` for protected endpoints. The API also documents its endpoints at `/api` (Swagger). Listing writes require the seller or administrator role; checkout requires the buyer role, while category writes require the administrator role.
 
-Registering creates a buyer account. Demo credentials are inserted by `database/seeds/development_seed.sql` and are available only in the development database. Passwords continue to use Node.js `scrypt`; the database stores a SHA-256 hash of each opaque Bearer token, and sessions remain valid until logout. Sessions and listings survive API restarts. Apply migrations `001` and `002` before starting the API, then run the development seed; see [`database/migrations/README.md`](../../database/migrations/README.md). Unit tests use in-memory repositories. Sellers can update or remove only their own listings; administrators can manage all listings.
+Registering creates a buyer account. Demo credentials are inserted by `database/seeds/development_seed.sql` and are available only in the development database. Passwords continue to use Node.js `scrypt`; the database stores a SHA-256 hash of each opaque Bearer token, and sessions remain valid until logout. Sessions, listings, auctions, bids and orders survive API restarts. Apply migrations `001`, `002` and `003` before starting the API, then run the development seed; see [`database/migrations/README.md`](../../database/migrations/README.md). Unit tests use in-memory repositories. Sellers can update or remove only their own fixed-price listings; administrators can manage all listings.
 
 The frontend defaults to `http://localhost:3000`; set `VITE_API_URL` to override it. The API allows `http://localhost:5173` and `http://127.0.0.1:5173` by default; set `FRONTEND_URL` to a comma-separated list to change the allowed frontend origins. `FRONTEND_ORIGIN` is still accepted as a compatibility fallback.
 

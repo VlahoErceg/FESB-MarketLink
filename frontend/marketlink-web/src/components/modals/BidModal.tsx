@@ -19,8 +19,8 @@ export function BidModal({ lot, minimumBid, amount, onAmountChange, onSubmit, on
         <h2 id="auction-bid-title">Daj svoju ponudu</h2>
         <p>{lot?.title}</p>
         <form className="app-form" onSubmit={onSubmit}>
-          <label>Iznos ponude (€)<input type="number" min={minimumBid} step="1" required value={amount} onChange={(event) => onAmountChange(event.target.value)} /></label>
-          <small>Minimalna ponuda je 5 € iznad trenutačne. Sprema se samo u ovom pregledniku.</small>
+          <label>Iznos ponude (€)<input type="number" min={minimumBid} step="0.01" required value={amount} onChange={(event) => onAmountChange(event.target.value)} /></label>
+          <small>Minimalna prihvatljiva ponuda je €{minimumBid.toFixed(2)}. Iznos se sprema u aukcijsku evidenciju.</small>
           <button className="auth-submit" type="submit">Potvrdi ponudu <span>→</span></button>
         </form>
       </section>

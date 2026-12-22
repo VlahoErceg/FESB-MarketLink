@@ -3,7 +3,7 @@ import { ProductCard } from '../components/ProductCard'
 import { ProductArtwork } from '../components/ProductArtwork'
 import { conditions, sortOptions } from '../data/catalog'
 import type { CatalogFilters } from '../hooks/useCatalogFilters'
-import type { AuctionUpdates, Product } from '../types'
+import type { Auction, AuctionUpdates, Product } from '../types'
 
 type ShopPageProps = {
   activeProducts: Product[]
@@ -12,6 +12,7 @@ type ShopPageProps = {
   catalogLoading: boolean
   filters: CatalogFilters
   favorites: number[]
+  auctions: Auction[]
   auctionUpdates: AuctionUpdates
   now: number
   onOpenProduct: (id: number) => void
@@ -19,10 +20,11 @@ type ShopPageProps = {
   onAddToCart: (product: Product) => void
   onStartSelling: () => void
   onBid: (id: number) => void
+  onBuyNow: (id: number) => void
   onOpenAuction: (id: number) => void
 }
 
-export function ShopPage({ activeProducts, categoryNames, cityNames, catalogLoading, filters, favorites, auctionUpdates, now, onOpenProduct, onToggleFavorite, onAddToCart, onStartSelling, onBid, onOpenAuction }: ShopPageProps) {
+export function ShopPage({ activeProducts, categoryNames, cityNames, catalogLoading, filters, favorites, auctions, auctionUpdates, now, onOpenProduct, onToggleFavorite, onAddToCart, onStartSelling, onBid, onBuyNow, onOpenAuction }: ShopPageProps) {
   const { query, setQuery, category, setCategory, condition, setCondition, city, setCity, minPrice, setMinPrice, maxPrice, setMaxPrice, inStockOnly, setInStockOnly, sort, setSort, currentPage, setCurrentPage, filteredProducts, pageSize, pageCount, pageProducts, resetFilters } = filters
   const recommendations = activeProducts.filter((product) => product.category === category && category !== 'Sve kategorije').slice(0, 3)
 
@@ -107,7 +109,7 @@ export function ShopPage({ activeProducts, categoryNames, cityNames, catalogLoad
           <div className="community-decoration">✳</div>
         </section>
       </main>
-      <AuctionSection updates={auctionUpdates} onBid={onBid} onSelect={onOpenAuction} now={now} />
+      <AuctionSection auctions={auctions} updates={auctionUpdates} onBid={onBid} onBuyNow={onBuyNow} onSelect={onOpenAuction} now={now} />
     </>
   )
 }
