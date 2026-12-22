@@ -30,3 +30,8 @@ corepack enable
 pnpm install
 pnpm dev
 ```
+Alternatively, with corepack:
+```bash
+corepack pnpm install
+corepack pnpm dev
+```

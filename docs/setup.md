@@ -93,6 +93,8 @@ cd FESB-MarketLink
 
 # Install all workspace dependencies (backend + frontend)
 pnpm install
+#or
+corepack pnpm install
 ```
 
 ---
@@ -103,6 +105,8 @@ pnpm install
 
 ```bash
 pnpm dev:backend
+#or
+corepack pnpm dev:backend
 ```
 
 The backend should now be running at **http://localhost:3000**.
@@ -111,6 +115,8 @@ The backend should now be running at **http://localhost:3000**.
 
 ```bash
 pnpm dev:frontend
+#or
+corepack pnpm dev:frontend
 ```
 
 The frontend should now be running at **http://localhost:5173**.
@@ -119,6 +125,8 @@ The frontend should now be running at **http://localhost:5173**.
 
 ```bash
 pnpm dev:all
+#or
+corepack pnpm dev
 ```
 
 Starts the backend, waits for it to be ready, then starts the frontend. Both output in the same terminal.
@@ -155,7 +163,7 @@ All commands run from the project root.
 
 | What | Command |
 |---|---|
-| Install all dependencies | `pnpm install` |
+| Install all dependencies | `corepack pnpm install` |
 | Add a package to the backend | `pnpm add <pkg> --filter backend-api` |
 | Add a dev package to the backend | `pnpm add -D <pkg> --filter backend-api` |
 | Add a package to the frontend | `pnpm add <pkg> --filter marketlink-web` |
