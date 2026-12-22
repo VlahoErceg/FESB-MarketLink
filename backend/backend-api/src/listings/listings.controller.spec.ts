@@ -2,14 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { jest } from '@jest/globals';
 import { ListingsController } from './listings.controller';
 import { ListingsService } from './listings.service';
-import { AuthModule } from '../auth/auth.module';
+import { AccessTokenGuard } from '../auth/access-token.guard';
+import { RolesGuard } from '../auth/roles.guard';
 
 describe('ListingsController', () => {
   let controller: ListingsController;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
-      imports: [AuthModule],
       controllers: [ListingsController],
       providers: [
         {
@@ -24,7 +24,12 @@ describe('ListingsController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(AccessTokenGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ListingsController>(ListingsController);
   });

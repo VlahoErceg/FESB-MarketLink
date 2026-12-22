@@ -221,7 +221,7 @@ function App() {
   const [showNewProduct, setShowNewProduct] = useState(false)
   const [showNewAuction, setShowNewAuction] = useState(false)
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, Review>>({})
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const [toast, setToast] = useState('')
   const [auctions, setAuctions] = useState<Auction[]>([])
   const [pendingAuctionId, setPendingAuctionId] = useState<number | null>(null)
@@ -325,7 +325,10 @@ function App() {
     return () => { active = false }
   }, [])
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000)
+    const timer = window.setInterval(() => {
+      const current = Date.now()
+      setNow(current)
+    }, 1_000)
     return () => window.clearInterval(timer)
   }, [])
   useEffect(() => {
