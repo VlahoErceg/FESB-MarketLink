@@ -78,7 +78,7 @@ function App() {
   const [notificationOpen, setNotificationOpen] = useState(false)
   const [showNewProduct, setShowNewProduct] = useState(false)
   const [reviewDrafts, setReviewDrafts] = useState<Record<string, Review>>({})
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   const [toast, setToast] = useState('')
   const [auctionUpdates, setAuctionUpdates] = useState<AuctionUpdates>(() => storage.read('auction-bids', {}))
   const [pendingAuctionId, setPendingAuctionId] = useState<number | null>(null)
@@ -113,20 +113,25 @@ function App() {
     return () => { active = false }
   }, [])
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000)
+    const timer = window.setInterval(() => {
+      const current = Date.now()
+      setNow(current)
+      setNotices((existing) => {
+        const additions: Notice[] = []
+        for (const order of orders) {
+          if (order.cancelledAt) continue
+          const status = orderStatus(order, current)
+          if (status !== 'Poslana' && status !== 'Dostavljena') continue
+          const noticeId = `${order.id}-${status}`
+          if (existing.some((notice) => notice.id === noticeId)) continue
+          const title = status === 'Poslana' ? `Narudžba #${order.id} je poslana.` : `Narudžba #${order.id} je označena kao dostavljena.`
+          additions.unshift({ id: noticeId, text: title, createdAt: current, read: false })
+        }
+        return additions.length ? [...additions, ...existing] : existing
+      })
+    }, 1_000)
     return () => window.clearInterval(timer)
-  }, [])
-  useEffect(() => {
-    for (const order of orders) {
-      if (order.cancelledAt) continue
-      const status = orderStatus(order, now)
-      const noticeId = `${order.id}-${status}`
-      if ((status === 'Poslana' || status === 'Dostavljena') && !notices.some((notice) => notice.id === noticeId)) {
-        const title = status === 'Poslana' ? `Narudžba #${order.id} je poslana.` : `Narudžba #${order.id} je označena kao dostavljena.`
-        setNotices((current) => current.some((notice) => notice.id === noticeId) ? current : [{ id: noticeId, text: title, createdAt: Date.now(), read: false }, ...current])
-      }
-    }
-  }, [now, notices, orders])
+  }, [orders])
 
   const activeProducts = useMemo(() => products.filter((product) => product.active), [products])
   const filters = useCatalogFilters(activeProducts)

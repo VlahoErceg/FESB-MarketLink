@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { jest } from '@jest/globals';
 import { ListingsController } from './listings.controller';
 import { ListingsService } from './listings.service';
+import { AccessTokenGuard } from '../auth/access-token.guard';
 
 describe('ListingsController', () => {
   let controller: ListingsController;
@@ -20,7 +22,10 @@ describe('ListingsController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(AccessTokenGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<ListingsController>(ListingsController);
   });
