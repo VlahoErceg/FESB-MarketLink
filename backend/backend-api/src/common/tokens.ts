@@ -1,0 +1,2 @@
+export const USERS_REPOSITORY = Symbol('USERS_REPOSITORY');
+export const SESSIONS_REPOSITORY = Symbol('SESSIONS_REPOSITORY');

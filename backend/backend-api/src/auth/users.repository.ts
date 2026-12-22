@@ -1,7 +1,5 @@
 import type { AuthUser } from './auth.types';
 
-export const USERS_REPOSITORY = Symbol('USERS_REPOSITORY');
-
 export type UserProfileUpdate = Partial<
   Pick<AuthUser, 'email' | 'firstName' | 'lastName' | 'phone'>
 >;

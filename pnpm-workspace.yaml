@@ -4,4 +4,5 @@ packages:
 allowBuilds:
   "@parcel/watcher": true
   "@scarf/scarf": false
+  bcrypt: true
   unrs-resolver: true
