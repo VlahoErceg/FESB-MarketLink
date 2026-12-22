@@ -30,6 +30,12 @@ Migration `003` makes an auction's starting price optional and adds an optional 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/003_auction_buy_now.sql
 ```
 
+Migration `004` stores favorites by user and product. Apply it after `003`:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/migrations/004_user_favorites.sql
+```
+
 ## Loading development data
 
 After applying migrations, load the development accounts, categories and sample products:

@@ -13,6 +13,7 @@ import { UsersModule } from './users/users.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { FavoritesModule } from './favorites/favorites.module';
 import { AuctionsModule } from './auctions/auctions.module';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -34,6 +35,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DatabaseModule,
     CategoriesModule,
     ListingsModule,
+    FavoritesModule,
     AuthModule,
     UsersModule,
     CommerceModule,

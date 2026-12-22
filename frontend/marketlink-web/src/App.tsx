@@ -20,11 +20,14 @@ import { ShopPage } from './pages/ShopPage'
 import type { Auction, AuctionUpdates, CartEntry, CartLine, Notice, Order, Page, PaymentOutcome, Product, ProductUpdateInput, Review, User } from './types'
 import {
   clearAccessToken,
+  addFavorite,
+  getFavorites,
   getAccessToken,
   getCurrentUser,
   login,
   logout,
   register,
+  removeFavorite,
   storeAccessToken,
   type AuthUser,
 } from './auth-api'
@@ -235,8 +238,25 @@ function App() {
   const auctionPaymentLock = useRef(false)
   const auctionPaymentAttemptKey = useRef<string | null>(null)
   const auctionErrorShown = useRef(false)
+  const favoriteUserId = user?.id
 
-  useEffect(() => { storage.write('favorites', favorites) }, [favorites])
+  useEffect(() => {
+    if (!user) storage.write('favorites', favorites)
+  }, [favorites, user])
+  useEffect(() => {
+    if (!favoriteUserId) return
+
+    let active = true
+    getFavorites()
+      .then((savedFavorites) => {
+        if (active) setFavorites(savedFavorites)
+      })
+      .catch((error: unknown) => {
+        if (active) setToast(error instanceof Error ? `Favoriti nisu učitani: ${error.message}` : 'Favoriti nisu učitani.')
+      })
+
+    return () => { active = false }
+  }, [favoriteUserId])
   useEffect(() => {
     let active = true
     const loadAuctions = async () => {
@@ -928,6 +948,7 @@ function App() {
       initializedProfileTokens.current.clear()
       noticeOwnerId.current = null
       setUser(null)
+      setFavorites(storage.read<number[]>('favorites', []))
       setCartOwnerId(null)
       setCartLoading(false)
       const guestCart = storage.read<CartLine[]>('cart', [])
@@ -938,6 +959,28 @@ function App() {
       setProfileDataReady(true)
       setPage('shop')
       void refreshProducts(null)
+    }
+  }
+
+  async function toggleFavorite(productId: number) {
+    if (!user) {
+      setFavorites((current) => current.includes(productId)
+        ? current.filter((item) => item !== productId)
+        : [...current, productId])
+      return
+    }
+
+    const alreadyFavorite = favorites.includes(productId)
+    try {
+      if (alreadyFavorite) {
+        await removeFavorite(productId)
+        setFavorites((current) => current.filter((item) => item !== productId))
+      } else {
+        await addFavorite(productId)
+        setFavorites((current) => current.includes(productId) ? current : [...current, productId])
+      }
+    } catch (error) {
+      setToast(error instanceof Error ? `Favorit nije spremljen: ${error.message}` : 'Favorit nije spremljen.')
     }
   }
 
@@ -1337,7 +1380,7 @@ function App() {
           auctions={auctions}
           now={now}
           onOpenProduct={openProduct}
-          onToggleFavorite={(id) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
+          onToggleFavorite={(id) => void toggleFavorite(id)}
           onAddToCart={addToCart}
           onStartSelling={startSelling}
           onBid={requestAuctionBid}
