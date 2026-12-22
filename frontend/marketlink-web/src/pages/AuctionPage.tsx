@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import type { Auction } from '../types'
 import { auctionTimeRemaining } from '../utils/auctions'
 
@@ -17,7 +18,7 @@ export function AuctionPage({ auction, update, now, onBack, onBid }: AuctionPage
     <main className="app-page item-detail-page">
       <button className="subtle-action" onClick={onBack}>← Natrag na tržnicu</button>
       <div className="item-detail-layout">
-        <div className={'item-detail-image ' + auction.tone}><span>{auction.image}</span><small>{auction.condition}</small></div>
+        <div className={'item-detail-image ' + auction.tone}><span><Art glyph={auction.image} /></span><small>{auction.condition}</small></div>
         <article className="item-detail-content">
           <div className="eyebrow">{ended ? 'ZAVRŠENA AUKCIJA' : 'AUKCIJA U TIJEKU'} · {auction.category}</div>
           <h1>{auction.title}</h1>

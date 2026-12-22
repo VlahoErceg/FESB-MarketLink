@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import type { FormEvent } from 'react'
 import { SalesChart } from '../components/SalesChart'
 import { categories, cities, conditions } from '../data/catalog'
@@ -39,7 +40,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
         {user.role === 'buyer' ? (
           <section className="dashboard-panel">
             <div className="panel-title"><div><h2>Preporuke za kupca</h2><p>Prijedlozi su objašnjeni kategorijom i ocjenama iz demo kataloga.</p></div></div>
-            <div className="buyer-recos">{activeProducts.slice(0, 4).map((product) => <div key={product.id}><span>{product.image}</span><b>{product.name}</b><small>Popularno u kategoriji {product.category} · ★ {product.rating.toFixed(1)}</small></div>)}</div>
+            <div className="buyer-recos">{activeProducts.slice(0, 4).map((product) => <div key={product.id}><span><Art glyph={product.image} /></span><b>{product.name}</b><small>Popularno u kategoriji {product.category} · ★ {product.rating.toFixed(1)}</small></div>)}</div>
           </section>
         ) : (
           <section className="dashboard-panel">
@@ -61,7 +62,7 @@ export function DashboardPage({ user, orders, activeProducts, sellerProducts, ro
             <div className="inventory-list">
               {sellerProducts.map((product) => (
                 <article key={product.id}>
-                  <span className={`inventory-art ${product.tone}`}>{product.image}</span>
+                  <span className={`inventory-art ${product.tone}`}><Art glyph={product.image} /></span>
                   <div><strong>{product.name}</strong><small>{product.seller} · {product.city} · €{product.price.toFixed(2)}</small></div>
                   <label>Zaliha<input type="number" min="0" value={product.stock} onChange={(event) => onUpdateStock(product.id, Number(event.target.value))} /></label>
                   <span className={product.active ? 'inventory-active' : 'inventory-removed'}>{product.active ? 'Aktivan' : 'Skriven'}</span>

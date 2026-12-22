@@ -1,3 +1,4 @@
+import { Art } from '../components/Art'
 import { AuctionSection } from '../components/AuctionSection'
 import { ProductCard } from '../components/ProductCard'
 import { categories, cities, conditions, sortOptions } from '../data/catalog'
@@ -35,9 +36,9 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
           </div>
           <div className="shop-hero-visual">
             <div className="shop-hero-blob"/>
-            <div className="hero-product hero-product-one">🪑</div>
-            <div className="hero-product hero-product-two">📷</div>
-            <div className="hero-product hero-product-three">👜</div>
+            <div className="hero-product hero-product-one"><Art glyph="🪑" plain /></div>
+            <div className="hero-product hero-product-two"><Art glyph="📷" plain /></div>
+            <div className="hero-product hero-product-three"><Art glyph="👜" plain /></div>
             <div className="hero-product-tag">Lijepo pronađeno.<br /><strong>Još ljepše podijeljeno.</strong></div>
             <div className="shop-hero-caption">DOBRE STVARI, BLIZU TEBE <span>✳</span></div>
           </div>
@@ -87,7 +88,7 @@ export function ShopPage({ activeProducts, filters, favorites, auctionUpdates, n
           <div className="recommendation-list">
             {(recommendations.length ? recommendations : [...activeProducts].sort((a, b) => b.rating - a.rating).slice(0, 3)).map((product) => (
               <button className="recommendation-item" key={product.id} onClick={() => onOpenProduct(product.id)}>
-                <span className={`recommendation-art ${product.tone}`}>{product.image}</span>
+                <span className={`recommendation-art ${product.tone}`}><Art glyph={product.image} /></span>
                 <span><small>{recommendations.length ? `Još iz kategorije ${product.category}` : 'Popularno u zajednici'}</small><strong>{product.name}</strong><em>€{product.price.toFixed(2)} · ★ {product.rating.toFixed(1)}</em></span>
                 <b>↗</b>
               </button>

@@ -29,7 +29,7 @@ export function Header({ page, user, cartCount, notices, unreadCount, notificati
           {user && <button className={page === 'dashboard' ? 'nav-active' : ''} onClick={() => onOpenPage('dashboard')}>Nadzorna ploča</button>}
         </nav>
         <div className="top-actions shop-top-actions">
-          <button className="notification-trigger" aria-label={`${unreadCount} nepročitanih obavijesti`} onClick={onToggleNotifications}>♧{unreadCount > 0 && <span>{unreadCount}</span>}</button>
+          <button className="notification-trigger" aria-label={`${unreadCount} nepročitanih obavijesti`} onClick={onToggleNotifications}><svg className="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 16h12l-1.6-2.4V10.5a4.4 4.4 0 0 0-8.8 0v3.1z" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>{unreadCount > 0 && <span>{unreadCount}</span>}</button>
           <button className="cart-trigger" onClick={() => onOpenPage('cart')}>Košarica <b>{cartCount}</b></button>
           {user
             ? <button className="user-pill" onClick={onLogout}><span>{user.name.split(' ').map((name) => name[0]).join('').slice(0, 2)}</span>{user.name.split(' ')[0]} · Odjava</button>
