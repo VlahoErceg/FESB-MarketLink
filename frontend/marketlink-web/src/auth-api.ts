@@ -90,3 +90,15 @@ export function getCurrentUser(): Promise<AuthUser> {
 export function logout(): Promise<{ message: string }> {
   return apiRequest('/auth/logout', { method: 'POST' }, true);
 }
+
+export function getFavorites(): Promise<number[]> {
+  return apiRequest('/favorites', {}, true);
+}
+
+export function addFavorite(productId: number): Promise<{ productId: number }> {
+  return apiRequest(`/favorites/${productId}`, { method: 'POST' }, true);
+}
+
+export function removeFavorite(productId: number): Promise<{ productId: number }> {
+  return apiRequest(`/favorites/${productId}`, { method: 'DELETE' }, true);
+}
